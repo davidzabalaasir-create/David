@@ -2,7 +2,7 @@
 # Misiones. Cada una tiene preparar_N (crea los datos), comprobar_N (valida el
 # resultado, no el comando), texto, dos pistas, solución y lección.
 
-TOTAL_MISIONES=22
+TOTAL_MISIONES=28
 NOMBRES=(''
   'Errores en el log (grep y regex)'
   'Caja registradora (awk)'
@@ -25,7 +25,13 @@ NOMBRES=(''
   'Archivo histórico (find por fecha)'
   'Fichas de varias líneas (registros en awk)'
   'Opciones como un profesional (getopts)'
-  'No dejes rastro (mktemp y trap)')
+  'No dejes rastro (mktemp y trap)'
+  'Quién escucha ahí (puertos)'
+  'La primera petición (curl y cabeceras)'
+  'Enlaces rotos (códigos HTTP)'
+  'Página a página (API con paginación)'
+  'Enviar datos (POST con JSON)'
+  'Demasiadas conexiones (análisis de red)')
 
 TEXTOS=(''
 'acceso.log tiene peticiones web. Guarda en ips.txt las IP que recibieron un
@@ -101,7 +107,26 @@ Deben funcionar también las opciones juntas: -mn 3'
     ./con_temporal.sh COMANDO [ARGUMENTOS...]
   - antes crea una carpeta temporal y exporta su ruta en la variable TRABAJO
   - al terminar borra esa carpeta, aunque el comando falle
-  - termina con el mismo código de salida que el comando')
+  - termina con el mismo código de salida que el comando'
+'Hay tres servidores escuchando en puertos de este equipo: web, cache y misterio
+(lo verás en su línea de comando). Guarda en puerto.txt el puerto en el que
+escucha misterio (solo el número).'
+'Hay una API en la dirección que contiene url.txt. Pide la ruta /estado enviando
+la cabecera X-Clave con el valor de clave.txt, y guarda la respuesta, tal cual,
+en respuesta.json.'
+'rutas.txt tiene rutas de la web cuya dirección está en url.txt. Guarda en
+rotas.txt las que devuelven un código 404, una por línea.
+Cuidado: hay otras con error que no son 404.'
+'La API de url.txt da los pedidos por páginas: /pedidos?pagina=1, 2, 3...
+Cada línea es "id,importe". Cuando no quedan más, la respuesta llega vacía.
+Guarda en total.txt la suma de todos los importes.'
+'Envía por POST a la ruta /registro (la dirección está en url.txt) este JSON:
+    {"usuario": "ana"}
+El Content-Type debe ser application/json. La respuesta será "codigo: XXXX":
+guarda solo el código en codigo.txt.'
+'conexiones.txt es una lista de conexiones: protocolo, estado, dirección local y
+dirección remota (IP:puerto). Guarda en sospechosas.txt las IP remotas con MÁS de
+20 conexiones en estado ESTAB, una por línea.')
 
 PISTAS_A=(''
   'El código de estado va justo después de las comillas de cierre: " 5xx'
@@ -125,7 +150,13 @@ PISTAS_A=(''
   'find -mtime +N busca lo modificado hace más de N días.'
   'Si en awk RS es una cadena vacía, cada registro es un párrafo entero.'
   'getopts "n:m" op: los dos puntos indican que -n lleva valor, que llega en $OPTARG.'
-  'trap ORDEN EXIT ejecuta ORDEN siempre que el script termina.')
+  'trap ORDEN EXIT ejecuta ORDEN siempre que el script termina.'
+  "pgrep -f busca procesos por su línea de comando. ss -tlnp o lsof -iTCP muestran quién escucha."
+  "curl -H \"Nombre: valor\" añade una cabecera a la petición."
+  "curl -w '%{http_code}' imprime el código de estado, y -o /dev/null descarta el contenido."
+  "Un bucle while puede pedir páginas hasta que la respuesta llegue vacía."
+  "curl -d 'datos' envía un POST. Sin -H, el Content-Type es el de un formulario, no JSON."
+  "Filtra ESTAB y cuenta por la IP remota (4.ª columna), quitando antes el puerto.")
 
 PISTAS_B=(''
   "grep -E '\" 5[0-9]{2} ' acceso.log | cut -d' ' -f1 | sort -u"
@@ -149,7 +180,13 @@ PISTAS_B=(''
   "find logs -type f -mtime +30 -exec mv {} archivo/ \\;"
   "awk 'BEGIN {RS = \"\"} /estado: caido/ {print ...}' servidores.txt   (el nombre es el 2.º campo)"
   "while getopts n:m op; do case \$op in n) ... ;; m) ... ;; *) exit 2 ;; esac; done; shift \$((OPTIND - 1))"
-  "TRABAJO=\$(mktemp -d); export TRABAJO; trap 'rm -rf \"\$TRABAJO\"' EXIT; y al final \"\$@\"")
+  "TRABAJO=\$(mktemp -d); export TRABAJO; trap 'rm -rf \"\$TRABAJO\"' EXIT; y al final \"\$@\""
+  "lsof -nP -a -p PID -iTCP -sTCP:LISTEN   (o ss -tlnp | grep pid=PID)"
+  "curl -s -H \"X-Clave: \$(cat clave.txt)\" \"\$(cat url.txt)/estado\""
+  "while read -r ruta; do codigo=\$(curl -s -o /dev/null -w '%{http_code}' \"\$(cat url.txt)\$ruta\"); ... done < rutas.txt"
+  "while datos=\$(curl -s \"\$(cat url.txt)/pedidos?pagina=\$p\"); [ -n \"\$datos\" ]; do ... p=\$((p + 1)); done | awk ..."
+  "curl -s -H 'Content-Type: application/json' -d '{\"usuario\": \"ana\"}' ..."
+  "awk '\$2 == \"ESTAB\" {sub(/:[0-9]+\$/, \"\", \$4); n[\$4]++} END {...}' conexiones.txt")
 
 # Una solución por misión: se muestra al completarla y la usan las pruebas.
 SOLUCIONES=(''
@@ -219,7 +256,23 @@ export TRABAJO
 trap 'rm -rf \"\$TRABAJO\"' EXIT
 \"\$@\"
 FIN
-chmod +x con_temporal.sh")
+chmod +x con_temporal.sh"
+  "pid=\$(pgrep -f 'servidor.py misterio')
+lsof -nP -a -p \"\$pid\" -iTCP -sTCP:LISTEN | awk 'NR == 2 {sub(/.*:/, \"\", \$9); print \$9}' > puerto.txt"
+  "curl -s -H \"X-Clave: \$(cat clave.txt)\" \"\$(cat url.txt)/estado\" > respuesta.json"
+  "while read -r ruta; do
+  codigo=\$(curl -s -o /dev/null -w '%{http_code}' \"\$(cat url.txt)\$ruta\")
+  [ \"\$codigo\" = 404 ] && echo \"\$ruta\"
+done < rutas.txt > rotas.txt"
+  "p=1
+while datos=\$(curl -s \"\$(cat url.txt)/pedidos?pagina=\$p\"); [ -n \"\$datos\" ]; do
+  echo \"\$datos\"
+  p=\$((p + 1))
+done | awk -F, '{s += \$2} END {print s}' > total.txt"
+  "curl -s -H 'Content-Type: application/json' -d '{\"usuario\": \"ana\"}' \"\$(cat url.txt)/registro\" |
+  cut -d' ' -f2 > codigo.txt"
+  "awk '\$2 == \"ESTAB\" {sub(/:[0-9]+\$/, \"\", \$4); n[\$4]++}
+  END {for (ip in n) if (n[ip] > 20) print ip}' conexiones.txt > sospechosas.txt")
 
 LECCIONES=(''
   'Ancla la regex a algo que rodee al dato (aquí, las comillas): evita falsos positivos.'
@@ -243,7 +296,13 @@ LECCIONES=(''
   'Prueba find con -print antes de usar -exec o -delete: así ves a qué vas a afectar.'
   'awk no trabaja solo con líneas: RS define qué es un registro, y FS qué es un campo.'
   'getopts valida, separa y agrupa opciones por ti. Después, shift deja solo los argumentos.'
-  'Con mktemp y trap EXIT, tu script limpia siempre, y "$@" pasa los argumentos intactos.')
+  'Con mktemp y trap EXIT, tu script limpia siempre, y "$@" pasa los argumentos intactos.'
+  "Ante un puerto ocupado, la pregunta es siempre: ¿qué proceso lo tiene? ss -tlnp responde en una línea."
+  "Muchas API piden la clave en una cabecera. No la escribas en el comando: queda en el historial."
+  "Un script de tres líneas con curl -w ya es un vigilante de enlaces rotos."
+  "Casi todas las API paginan. Define bien cuándo parar, o el bucle será infinito."
+  "Si una API rechaza tu JSON, revisa primero el Content-Type y las comillas."
+  "Contar conexiones por IP es el primer paso para detectar un abuso.")
 
 # --- Preparación (en la carpeta de la partida) ---
 
@@ -459,6 +518,84 @@ preparar_20() {
 preparar_21() { :; }
 preparar_22() { :; }
 
+# Las misiones 23 a 27 usan un servidor local y estas herramientas.
+disponible_mision() {
+  if (($1 < 23 || $1 > 27)); then return 0; fi
+  command -v python3 > /dev/null && command -v curl > /dev/null &&
+    { command -v ss > /dev/null || command -v lsof > /dev/null; }
+}
+
+# servir NOMBRE [RUTAS_JSON] [PÁGINAS_JSON]: lo lanza y deja su puerto en PUERTO.
+servir() {
+  local base=$GB_ESTADO/red.$1 i
+  rm -f "$base.puerto"
+  RED_CLAVE=k$RANDOM$RANDOM RED_FICHA=$RANDOM$RANDOM RED_CODIGO=C$RANDOM
+  printf '{"clave": "%s", "ficha": "%s", "codigo": "%s", "rutas": {%s}, "paginas": {%s}}\n' \
+    "$RED_CLAVE" "$RED_FICHA" "$RED_CODIGO" "${2:-}" "${3:-}" > "$base.json"
+  lanzar_orden python3 -I "$GB_RAIZ/lib/servidor.py" "$1" "$base"
+  for ((i = 0; i < 100; i++)); do
+    if [[ -s $base.puerto ]]; then
+      PUERTO=$(< "$base.puerto")
+      return 0
+    fi
+    sleep 0.1
+  done
+  mal "El servidor de la misión no ha arrancado."
+  return 1
+}
+servir_url() { servir api "$@" && echo "http://127.0.0.1:$PUERTO" > url.txt; }
+
+preparar_23() {
+  servir web && servir misterio && echo "$PUERTO" > "$GB_ESTADO/esperado" && servir cache
+}
+preparar_24() {
+  servir_url || return 1
+  echo "$RED_CLAVE" > clave.txt
+  printf '{"estado": "ok", "ficha": "%s"}\n' "$RED_FICHA" > "$GB_ESTADO/esperado"
+}
+preparar_25() {
+  local i codigos json=''
+  barajar 404 404 404 404 200 200 200 200 200 500 403 410
+  codigos=("${BARAJADO[@]}")
+  : > "$GB_ESTADO/esperado"
+  for i in "${!codigos[@]}"; do
+    echo "/seccion/$i" >> rutas.txt
+    json+="${json:+, }\"/seccion/$i\": ${codigos[i]}"
+    if ((codigos[i] == 404)); then echo "/seccion/$i" >> "$GB_ESTADO/esperado"; fi
+  done
+  sort -o "$GB_ESTADO/esperado" "$GB_ESTADO/esperado"
+  servir_url "$json"
+}
+preparar_26() {
+  local p i importe suma=0 json='' cuerpo paginas=$((RANDOM % 5 + 5))
+  for ((p = 1; p <= paginas; p++)); do
+    cuerpo=''
+    for i in 1 2 3 4; do
+      importe=$((RANDOM % 500 + 1))
+      suma=$((suma + importe))
+      cuerpo+="$((p * 10 + i)),$importe\\n"
+    done
+    json+="${json:+, }\"$p\": \"$cuerpo\""
+  done
+  echo "$suma" > "$GB_ESTADO/esperado"
+  servir_url '' "$json"
+}
+preparar_27() { servir_url && echo "$RED_CODIGO" > "$GB_ESTADO/esperado"; }
+preparar_28() {
+  local i n ip lineas=()
+  : > "$GB_ESTADO/esperado"
+  for i in {1..12}; do
+    ip=203.0.113.$((i * 11 + RANDOM % 9))
+    # 3 superan el límite, una lo toca justo (20) y otra solo con TIME-WAIT.
+    case $i in 1 | 2 | 3) n=$((RANDOM % 15 + 21)); echo "$ip" >> "$GB_ESTADO/esperado" ;; 4) n=20 ;; *) n=$((RANDOM % 8 + 1)) ;; esac
+    while ((n-- > 0)); do lineas+=("tcp ESTAB 10.0.0.5:443 $ip:$((RANDOM % 20000 + 40000))"); done
+    if ((i == 5)); then for n in {1..40}; do lineas+=("tcp TIME-WAIT 10.0.0.5:443 $ip:$((40000 + n))"); done; fi
+  done
+  barajar "${lineas[@]}"
+  printf '%s\n' "${BARAJADO[@]}" > conexiones.txt
+  sort -o "$GB_ESTADO/esperado" "$GB_ESTADO/esperado"
+}
+
 # --- Comprobación: explica el primer fallo y devuelve 1 ---
 
 fallo() { mal "$1"; return 1; }
@@ -653,6 +790,18 @@ comprobar_22() {
   ((codigo == 7)) || fallo "El comando salió con 7, pero tu script devuelve $codigo."
 }
 
+# igual ARCHIVO: coincide con lo esperado, sin importar el orden de las líneas.
+igual() {
+  existe "$1" || return 1
+  [[ $(normal "$1" | sort) == "$(< "$GB_ESTADO/esperado")" ]] || fallo "$1 no es correcto."
+}
+comprobar_23() { igual puerto.txt; }
+comprobar_24() { igual respuesta.json; }
+comprobar_25() { igual rotas.txt; }
+comprobar_26() { igual total.txt; }
+comprobar_27() { igual codigo.txt; }
+comprobar_28() { igual sospechosas.txt; }
+
 # --- Órdenes de la partida ---
 
 accion_mision() {
@@ -670,7 +819,7 @@ accion_reiniciar() {
   matar_procesos
   chmod -R u+rwx . 2> /dev/null
   find . -mindepth 1 -delete
-  "preparar_$GB_MISION"
+  "preparar_$GB_MISION" || return 1
   bien "Nivel reiniciado."
 }
 
@@ -678,6 +827,10 @@ accion_reiniciar() {
 
 jugar_mision() {
   local p
+  if ! disponible_mision "$1"; then
+    mal "Esta misión necesita python3, curl y ss (o lsof). Instálalos y vuelve."
+    return 1
+  fi
   export GB_MISION=$1
   crear_partida
   (cd "$GB_DIR" && "preparar_$1") || return 1
@@ -685,8 +838,7 @@ jugar_mision() {
   p=$(leer_estado resultado)
   terminar_partida
   (( p > 0 )) || { aviso "Misión sin completar."; return 1; }
-  guardar_max "mision.$1" "$p"
-  anotar_racha
+  completar_nivel "mision.$1" "$p"
   bien "¡Misión $1 completada! +$p puntos"
   printf '\nUna solución:\n'
   mostrar_apunte "${NOMBRES[$1]}" "${SOLUCIONES[$1]}" "${LECCIONES[$1]}"

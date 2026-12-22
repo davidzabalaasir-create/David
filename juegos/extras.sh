@@ -18,6 +18,10 @@ jugar_diario() {
 # --- Chuleta: solo contiene lo que ya has resuelto ---
 apuntes() {
   local n
+  for ((n = 1; n <= TOTAL_INICIO; n++)); do
+    if (( $(leer_punto "inicio.$n") == 0 )); then continue; fi
+    printf '%s\0' "$(mostrar_apunte "${I_NOMBRES[n]}" "${I_SOLUCIONES[n]}" "${I_LECCIONES[n]}")"
+  done
   for ((n = 1; n <= TOTAL_MISIONES; n++)); do
     if (( $(leer_punto "mision.$n") == 0 )); then continue; fi
     printf '%s\0' "$(mostrar_apunte "${NOMBRES[n]}" "${SOLUCIONES[n]}" "${LECCIONES[n]}")"
@@ -52,21 +56,27 @@ LOGROS=(
   'Pleno|100 puntos en un quiz'
   'A toda velocidad|700 puntos en el contrarreloj'
   'Cazafantasmas|termina la aventura'
-  'Constancia|7 días de racha')
+  'Constancia|7 días de racha'
+  'Buenos cimientos|completa los primeros pasos'
+  'Conectado|completa las 6 misiones de red'
+  'Notable|70 o más en el examen')
 
 # Deja en CUMPLIDOS un 1 o un 0 por cada logro, en el mismo orden.
 calcular_logros() {
-  local n p hechas=0 perfectas=0 arreglos=0 firmes=0
+  local n p hechas=0 perfectas=0 arreglos=0 firmes=0 pasos=0 red=0
   for ((n = 1; n <= TOTAL_MISIONES; n++)); do
     p=$(leer_punto "mision.$n")
     hechas=$((hechas + (p > 0))) perfectas=$((perfectas + (p == 100)))
+    red=$((red + (n >= 23 && n <= 28 && p > 0)))
   done
   for ((n = 1; n <= TOTAL_TALLER; n++)); do arreglos=$((arreglos + ($(leer_punto "taller.$n") > 0))); done
+  for ((n = 1; n <= TOTAL_INICIO; n++)); do pasos=$((pasos + ($(leer_punto "inicio.$n") > 0))); done
   for ((n = 0; n < ${#PREGUNTAS[@]} / 6; n++)); do firmes=$((firmes + ($(leer_punto "repaso.$n.caja") >= 3))); done
   CUMPLIDOS=($((hechas > 0)) $((hechas * 2 >= TOTAL_MISIONES)) $((hechas == TOTAL_MISIONES))
     $((perfectas >= 10)) $((arreglos == TOTAL_TALLER)) $((firmes >= 20))
     $(($(leer_punto quiz) == 100)) $(($(leer_punto contrarreloj) >= 700))
-    $(($(leer_punto aventura) > 0)) $(($(leer_punto racha.max) >= 7)))
+    $(($(leer_punto aventura) > 0)) $(($(leer_punto racha.max) >= 7))
+    $((pasos == TOTAL_INICIO)) $((red == 6)) $(($(leer_punto examen) >= 70)))
 }
 
 ver_logros() {

@@ -238,8 +238,7 @@ jugar_arreglo() {
   p=$(leer_estado resultado)
   terminar_partida
   ((p > 0)) || { aviso "Script sin arreglar."; return 1; }
-  guardar_max "taller.$1" "$p"
-  anotar_racha
+  completar_nivel "taller.$1" "$p"
   bien "¡Script arreglado! +$p puntos"
   printf '\n'
   mostrar_apunte "${T_NOMBRES[$1]}" "${T_SOLUCIONES[$1]}" "${T_LECCIONES[$1]}"

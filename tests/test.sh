@@ -25,7 +25,7 @@ prueba() { # prueba DESCRIPCIÓN CÓDIGO_ESPERADO COMANDO...
 accion() { bash "$GB_RAIZ/lib/accion.sh" "$@"; }
 en_juego() { (cd "$GB_DIR" && bash -c "$1"); }
 
-for f in "$GB_RAIZ"/{gamebash.sh,lib/*,juegos/*.sh,tests/*.sh}; do prueba "sintaxis de $f" 0 bash -n "$f"; done
+for f in "$GB_RAIZ"/{gamebash.sh,lib/*.sh,lib/shell.rc,juegos/*.sh,tests/*.sh}; do prueba "sintaxis de $f" 0 bash -n "$f"; done
 
 # --- Misiones: sin resolver falla, con la solución pasa ---
 source "$GB_RAIZ/juegos/misiones.sh"
@@ -51,13 +51,21 @@ MAL=(''
   "mkdir archivo; cp logs/* archivo/"
   "grep -B2 caido servidores.txt | awk '/nombre/ {print \$2}' > caidos.txt"
   "printf '%s\\n' '#!/bin/bash' 'echo \"\$1\"' > repetir.sh; chmod +x repetir.sh"
-  "printf '%s\\n' '#!/bin/bash' 'export TRABAJO=\$(mktemp -d)' '\"\$@\"' 'rm -rf \"\$TRABAJO\"' > con_temporal.sh; chmod +x con_temporal.sh")
+  "printf '%s\\n' '#!/bin/bash' 'export TRABAJO=\$(mktemp -d)' '\"\$@\"' 'rm -rf \"\$TRABAJO\"' > con_temporal.sh; chmod +x con_temporal.sh"
+  "cat \"\$GB_ESTADO/red.web.puerto\" > puerto.txt"
+  "curl -s \"\$(cat url.txt)/estado\" > respuesta.json"
+  "for r in \$(cat rutas.txt); do curl -sf \"\$(cat url.txt)\$r\" >/dev/null || echo \$r; done > rotas.txt"
+  "curl -s \"\$(cat url.txt)/pedidos?pagina=1\" | awk -F, '{s+=\$2} END {print s}' > total.txt"
+  "curl -s -d '{\"usuario\": \"ana\"}' \"\$(cat url.txt)/registro\" | cut -d' ' -f2 > codigo.txt"
+  "cut -d' ' -f4 conexiones.txt | cut -d: -f1 | sort | uniq -c | awk '\$1 >= 20 {print \$2}' > sospechosas.txt")
 # La solución pública usa pkill, que alcanzaría a otra partida abierta.
+SOLUCIONES[23]="lsof -nP -a -p \$(sed -n 2p \"\$GB_ESTADO/procesos\") -iTCP -sTCP:LISTEN | awk 'NR == 2 {sub(/.*:/, \"\", \$9); print \$9}' > puerto.txt"
 SOLUCIONES[8]='kill -9 $(sed 1d "$GB_ESTADO/procesos"); sleep 0.3'
 prueba "todas las misiones tienen textos" 0 test \
-  "${#NOMBRES[@]} ${#TEXTOS[@]} ${#PISTAS_A[@]} ${#PISTAS_B[@]} ${#SOLUCIONES[@]} ${#LECCIONES[@]}" = '23 23 23 23 23 23'
-export GB_JUEGO=misiones GB_MISION
+  "${#NOMBRES[@]} ${#TEXTOS[@]} ${#PISTAS_A[@]} ${#PISTAS_B[@]} ${#SOLUCIONES[@]} ${#LECCIONES[@]}" = '29 29 29 29 29 29'
+export GB_JUEGO=misiones GB_MISION no_proxy=127.0.0.1 NO_PROXY=127.0.0.1
 for ((GB_MISION = 1; GB_MISION <= TOTAL_MISIONES; GB_MISION++)); do
+  if ! disponible_mision "$GB_MISION"; then echo "Omitida la misión $GB_MISION: faltan herramientas"; continue; fi
   crear_partida
   (cd "$GB_DIR" && "preparar_$GB_MISION")
   prueba "misión $GB_MISION sin resolver" 1 accion comprobar
@@ -90,6 +98,33 @@ for ((GB_MISION = 1; GB_MISION <= TOTAL_TALLER; GB_MISION++)); do
   prueba "taller $GB_MISION reiniciar" 0 accion reiniciar
   prueba "taller $GB_MISION roto de nuevo" 1 accion comprobar
 done
+
+# --- Primeros pasos ---
+source "$GB_RAIZ/juegos/inicio.sh"
+GB_JUEGO=inicio
+prueba "primeros pasos: todos los textos" 0 test \
+  "${#I_NOMBRES[@]} ${#I_TEXTOS[@]} ${#I_PISTAS_A[@]} ${#I_SOLUCIONES[@]} ${#I_LECCIONES[@]}" = '11 11 11 11 11'
+for ((GB_MISION = 1; GB_MISION <= TOTAL_INICIO; GB_MISION++)); do
+  crear_partida
+  (cd "$GB_DIR" && preparar_inicio "$GB_MISION")
+  prueba "paso $GB_MISION sin resolver" 1 accion comprobar
+  en_juego "${I_SOLUCIONES[GB_MISION]}" > /dev/null
+  prueba "paso $GB_MISION resuelto" 10 accion comprobar
+  prueba "paso $GB_MISION reiniciar" 0 accion reiniciar
+  prueba "paso $GB_MISION tras reiniciar" 1 accion comprobar
+done
+
+# --- Examen: sin pistas y con límite de tiempo ---
+GB_MISION=1
+crear_partida
+(cd "$GB_DIR" && preparar_inicio 1)
+export GB_EXAMEN=1 GB_LIMITE=$(($(date +%s) + 60))
+prueba "examen: no da pistas" 0 test "$(accion pista | grep -c 'no hay pistas')" = 1
+prueba "examen: dentro de tiempo comprueba" 1 accion comprobar
+GB_LIMITE=1
+prueba "examen: fuera de tiempo termina" 10 accion comprobar
+prueba "examen: fuera de tiempo no puntúa" 1 test -e "$GB_ESTADO/resultado"
+unset GB_EXAMEN GB_LIMITE
 GB_JUEGO=misiones
 
 # --- Pistas ---
@@ -124,6 +159,21 @@ anotar_respuesta 3 1
 prueba "repaso: el 2.º acierto vuelve en 3 días" 0 test "$(leer_punto repaso.3.dia)" = 104
 anotar_respuesta 3 0
 prueba "repaso: el fallo vuelve hoy a la caja 1" 0 test "$(leer_punto repaso.3.dia) $(leer_punto repaso.3.caja)" = '101 1'
+
+# Repaso de misiones completadas.
+rm -rf "$GB_DATOS"
+completar_nivel mision.5 100
+prueba "repaso de misión: vuelve en 1 día" 0 test "$(leer_punto mision.5.dia)" = 102
+prueba "repaso de misión: hoy no toca" 1 toca_repasar mision.5
+completar_nivel mision.5 100
+prueba "repaso de misión: repetir antes no la aleja" 0 test "$(leer_punto mision.5.dia)" = 102
+GB_HOY=102
+prueba "repaso de misión: toca al llegar el día" 0 test "$(nivel_para_repasar mision "$TOTAL_MISIONES")" = 5
+completar_nivel mision.5 60
+prueba "repaso de misión: con pistas vuelve mañana" 0 test "$(leer_punto mision.5.dia) $(leer_punto mision.5.caja)" = '103 1'
+prueba "repaso de misión: conserva el récord" 0 test "$(leer_punto mision.5)" = 100
+rm -rf "$GB_DATOS"
+GB_HOY=101
 
 # Racha: sube en días seguidos y se pierde al saltarse uno.
 anotar_racha; anotar_racha
@@ -209,15 +259,16 @@ prueba "chuleta: solo lo resuelto" 0 test "$(apuntes | tr -cd '\0' | wc -c)" -eq
 ver_chuleta XARGS > "$TMPDIR/chuleta"
 prueba "chuleta: filtra por palabra" 0 test "$(grep -c 'Idea clave' "$TMPDIR/chuleta")" = 1
 calcular_logros
-prueba "logros: solo el primero" 0 test "${CUMPLIDOS[*]}" = '1 0 0 0 0 0 0 0 0 0'
+prueba "logros: solo el primero" 0 test "${CUMPLIDOS[*]}" = '1 0 0 0 0 0 0 0 0 0 0 0 0'
 prueba "logros: se anuncian" 0 test "$(anunciar_logros | grep -c desbloqueado)" = 1
 prueba "logros: solo una vez" 0 test "$(anunciar_logros | grep -c desbloqueado)" = 0
 for ((i = 1; i <= TOTAL_MISIONES; i++)); do guardar "mision.$i" 100; done
 for ((i = 1; i <= TOTAL_TALLER; i++)); do guardar "taller.$i" 100; done
 for ((i = 0; i < 20; i++)); do guardar "repaso.$i.caja" 3; done
-guardar quiz 100; guardar contrarreloj 700; guardar aventura 1; guardar racha.max 7
+for ((i = 1; i <= TOTAL_INICIO; i++)); do guardar "inicio.$i" 100; done
+guardar examen 70; guardar quiz 100; guardar contrarreloj 700; guardar aventura 1; guardar racha.max 7
 calcular_logros
-prueba "logros: todos" 0 test "${CUMPLIDOS[*]}" = '1 1 1 1 1 1 1 1 1 1'
+prueba "logros: todos" 0 test "${CUMPLIDOS[*]}" = '1 1 1 1 1 1 1 1 1 1 1 1 1'
 prueba "logros: uno por condición" 0 test "${#LOGROS[@]}" = "${#CUMPLIDOS[@]}"
 prueba "diario: abandonar no cuenta" 1 jugar_diario < <(echo q)
 prueba "diario: no se marca" 0 test "$(leer_punto diario.ultimo)" = 0
@@ -233,6 +284,7 @@ prueba "ignora valores corruptos" 0 test "$(leer_punto aventura)" = 0
 prueba "--help" 0 bash "$GB_RAIZ/gamebash.sh" --help
 prueba "juego desconocido" 2 bash "$GB_RAIZ/gamebash.sh" ajedrez
 prueba "chuleta" 0 bash "$GB_RAIZ/gamebash.sh" chuleta
+prueba "paso inexistente" 2 bash "$GB_RAIZ/gamebash.sh" --permitir-root inicio 11
 prueba "taller inexistente" 2 bash "$GB_RAIZ/gamebash.sh" --permitir-root taller 9
 prueba "puntos" 0 bash "$GB_RAIZ/gamebash.sh" puntos
 prueba "misión inexistente" 2 bash "$GB_RAIZ/gamebash.sh" --permitir-root misiones 99
