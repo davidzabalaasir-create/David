@@ -4,13 +4,13 @@ _bashgames() {
   local actual=${COMP_WORDS[COMP_CWORD]} opciones='' f
   COMPREPLY=()
   if ((COMP_CWORD == 1)); then
-    opciones='inicio misiones permisos sistemas seguridad git docker taller historia quiz contrarreloj aventura duelo diario examen puntos certificado chuleta comandos mias --help'
+    opciones='inicio misiones permisos sistemas seguridad git docker taller historia quiz contrarreloj aventura duelo reto diario fallos examen puntos certificado chuleta comandos mias --help'
   elif ((COMP_CWORD == 2)); then
     case ${COMP_WORDS[1]} in
       inicio) opciones=$(printf '%s ' {1..10}) ;;
       misiones) opciones=$(printf '%s ' {1..28}) ;;
       permisos | sistemas | seguridad | git | docker | taller) opciones=$(printf '%s ' {1..8}) ;;
-      aventura) opciones='1 2' ;;
+      aventura) opciones='1 2 3' ;;
       mias)
         opciones='nueva probar instalar'
         for f in "${XDG_DATA_HOME:-$HOME/.local/share}"/bashgames/misiones/*.sh; do

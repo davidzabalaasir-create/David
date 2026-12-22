@@ -91,7 +91,10 @@ LOGROS=(
   'Estibador|completa las misiones de Docker'
   'Fin de la historia|termina el modo historia'
   'Con diploma|consigue tu certificado'
-  'Puerta blindada|completa las misiones de SSH y cortafuegos')
+  'Puerta blindada|completa las misiones de SSH y cortafuegos'
+  'Cazador de intrusos|termina la tercera aventura'
+  'Cita diaria|completa 7 retos del día'
+  'A la segunda|supera 10 fallos en el repaso')
 
 # Deja en CUMPLIDOS un 1 o un 0 por cada logro, en el mismo orden.
 calcular_logros() {
@@ -117,7 +120,8 @@ calcular_logros() {
     $((permisos == TOTAL_PERMISOS)) $((git == TOTAL_GIT)) $(($(leer_punto aventura2) > 0))
     $(($(leer_punto duelo) > 0)) $(($(leer_punto autor) > 0))
     $((sistemas == TOTAL_SISTEMAS)) $((docker == TOTAL_DOCKER)) $(($(leer_punto historia) > 0))
-    $(($(leer_punto certificado) > 0)) $((seguridad == TOTAL_SEGURIDAD)))
+    $(($(leer_punto certificado) > 0)) $((seguridad == TOTAL_SEGURIDAD))
+    $(($(leer_punto aventura3) > 0)) $(($(leer_punto reto.hechos) >= 7)) $(($(leer_punto fallos.superados) >= 10)))
 }
 
 # Deja en REPLY cuántos hay cumplidos (después de calcular_logros).

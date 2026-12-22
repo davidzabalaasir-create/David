@@ -222,15 +222,16 @@ al_fallar() {
 }
 
 accion_mision() {
-  local c i
+  local c i notas
   c=$(leer_estado capitulo)
   al_mostrar
   titulo "Capítulo $c de $TOTAL_CAPITULOS · ${CAPITULOS[c]}" "$(printf '%04d' "$(leer_estado puntos)")"
   printf '%s\n\n' "${HISTORIA[c]}"
   if (( c > 1 )); then
-    printf 'Notas del caso:'
-    for ((i = 1; i < c; i++)); do printf ' [%d] %s' "$i" "$(leer_estado "clave.$i")"; done
-    printf '\n\n'
+    notas='Notas del caso:'
+    for ((i = 1; i < c; i++)); do notas+=" [$i] $(leer_estado "clave.$i")"; done
+    parrafo 0 "$notas"
+    echo
   fi
   accion_comandos
   ordenes 'resolver <clave>' 'pista -20' comandos mision abandonar
@@ -303,7 +304,7 @@ jugar_aventura() {
   guardar "$AVENTURA.capitulo" 0
   pantalla_final "Caso cerrado" "$p" $((TOTAL_CAPITULOS * 100)) "$(leer_punto "$AVENTURA")"
   echo
-  echo "$DESPEDIDA"
+  parrafo 0 "$DESPEDIDA"
   guardar_max "$AVENTURA" "$p"
   anotar_racha
   cerrar_partida

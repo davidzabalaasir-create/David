@@ -39,7 +39,7 @@ completar() { # PALABRA...
 }
 source "$C"
 prueba "completa el juego" 0 test "$(completar se)" = seguridad
-prueba "completa el nivel" 0 test "$(completar aventura '')" = '1 2'
+prueba "completa el nivel" 0 test "$(completar aventura '')" = '1 2 3'
 mkdir -p "$HOME/.local/share/bashgames/misiones" && touch "$HOME/.local/share/bashgames/misiones/gatos.sh"
 prueba "completa tus misiones" 0 test "$(completar mias probar g)" = gatos
 prueba "completa todos los juegos del menú" 0 bash -c '

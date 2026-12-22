@@ -17,7 +17,7 @@ if [[ -n ${GB_EN_DOCKER:-} ]]; then GB_ORDEN='bash jugar-en-docker.sh'; fi
 
 # shellcheck source=lib/comun.sh
 source "$GB_RAIZ/lib/comun.sh"
-for juego in inicio misiones taller quiz contrarreloj paquete mias duelo extras examen historia certificado; do
+for juego in inicio misiones taller quiz contrarreloj paquete mias duelo extras reto examen historia certificado; do
   # shellcheck source=/dev/null
   source "$GB_RAIZ/juegos/$juego.sh"
 done
@@ -51,11 +51,13 @@ Jugar
   historia        Una campaña que une todos los juegos
   quiz            10 preguntas de opción múltiple
   contrarreloj    Escribe el comando antes de que acabe el tiempo
-  aventura [1|2]  1: El servidor fantasma · 2: El faro apagado
+  aventura [N]    1: El servidor fantasma · 2: El faro apagado · 3: La puerta trasera
   duelo           Dos personas, los mismos retos
+  reto            El reto del día: igual para todos, con resultado para compartir
 
 Tu progreso
   diario          Sesión corta: 5 preguntas y 3 retos
+  fallos          Repasa lo que más se te resiste
   examen          Simulacro de $MINUTOS_EXAMEN minutos, con nota
   puntos          Tu rango, racha, récords y logros
   certificado [NOMBRE]  Tu diploma, al aprobar el examen
@@ -83,7 +85,7 @@ calcular_rango() {
     contar_hechos "${r% *}" "${r#* }"
     total=$((total + PUNTOS))
   done
-  for r in examen quiz contrarreloj aventura aventura2; do
+  for r in examen quiz contrarreloj aventura aventura2 aventura3 reto; do
     punto "$r"
     total=$((total + REPLY))
   done
@@ -137,12 +139,15 @@ JUEGOS=(
   'jugar|aventura 1|El servidor fantasma|record aventura 1000'
   'jugar|aventura 2|El faro apagado|record aventura2 600'
   'jugar|duelo|Duelo|texto 2 jugadores'
+  'jugar|aventura 3|La puerta trasera|record aventura3 800'
+  'jugar|reto|Reto del día|reto'
   'progreso|diario|Sesión diaria|texto unos 10 minutos'
   'progreso|examen|Examen|record examen 100'
   'progreso|puntos|Progreso y logros|texto tu ficha completa'
   'progreso|certificado|Certificado|texto aprueba el examen'
   'progreso|chuleta|Tu chuleta|texto lo que ya has resuelto'
   'progreso|comandos|Diccionario|texto qué hace cada comando'
+  'progreso|fallos|Repaso de fallos|fallos'
   'crear|mias|Tus misiones|texto crea, prueba y comparte'
 )
 NIVELES=() # "clave total" de cada juego con niveles
@@ -165,7 +170,7 @@ ver_puntos() {
     for fila in "${JUEGOS[@]}"; do
       IFS='|' read -r _ _ nombre detalle <<< "$fila"
       case $grupo:$detalle in
-        niveles:niveles* | récords:quiz | récords:record*) opcion '' "$nombre" "$(detalle_juego "$detalle")" ;;
+        niveles:niveles* | récords:quiz | récords:record* | récords:reto) opcion '' "$nombre" "$(detalle_juego "$detalle")" ;;
       esac
     done
   done
@@ -225,6 +230,7 @@ recomendar() {
   elif [[ -n $d ]]; then SIGUIENTE=(docker "$d" "Docker $d: ${D_NOMBRES[d]}")
   elif (($(leer_punto aventura) == 0)); then SIGUIENTE=(aventura 1 "Aventura: El servidor fantasma")
   elif (($(leer_punto aventura2) == 0)); then SIGUIENTE=(aventura 2 "Aventura: El faro apagado")
+  elif (($(leer_punto aventura3) == 0)); then SIGUIENTE=(aventura 3 "Aventura: La puerta trasera")
   elif (($(leer_punto examen) < 50)); then SIGUIENTE=(examen '' "Examen: comprueba lo que sabes")
   else SIGUIENTE=(contrarreloj '' "Contrarreloj: mejora tu récord"); fi
 }
@@ -242,7 +248,7 @@ con_comandos_reales() {
       return 1
     fi
   done
-  aviso "$AVISO_REAL"
+  printf '%s' "$AMARILLO"; parrafo 0 "$AVISO_REAL"; printf '%s' "$FIN"
   "$@"
 }
 
@@ -251,8 +257,8 @@ elegir_aventura() {
   local archivo=aventura
   case ${1:-1} in
     1) ;;
-    2) archivo=aventura2 ;;
-    *) mal "Elige la aventura 1 o la 2."; return 2 ;;
+    2 | 3) archivo=aventura$1 ;;
+    *) mal "Elige la aventura 1, 2 o 3."; return 2 ;;
   esac
   # shellcheck source=/dev/null
   source "$GB_RAIZ/juegos/$archivo.sh"
@@ -266,6 +272,8 @@ abrir_juego() { # JUEGO [ARGUMENTOS]
     inicio | misiones | permisos | sistemas | seguridad | git | docker | taller | mias) con_comandos_reales "jugar_$juego" "$@" ;;
     contrarreloj | duelo | diario | examen | historia) con_comandos_reales "jugar_$juego" ;;
     aventura) con_comandos_reales elegir_aventura "$@" ;;
+    reto) con_comandos_reales jugar_reto_del_dia ;;
+    fallos) con_comandos_reales jugar_fallos ;;
     quiz) jugar_quiz ;;
     puntos) ver_puntos ;;
     chuleta) ver_chuleta "$@" ;;
@@ -308,8 +316,8 @@ menu() {
     agregar c "$NEGRITA${VERDE}Continuar$FIN" "${SIGUIENTE[2]}"
     agregar '' ''
     agregar 1 Aprender "$(barra "$hechos" "$total") $hechos/$total niveles"
-    agregar 2 Jugar "${GRIS}historia, quiz, contrarreloj, aventuras y duelo$FIN"
-    agregar 3 Progreso "${GRIS}sesión diaria, examen, logros y chuleta$FIN"
+    agregar 2 Jugar "${GRIS}historia, quiz, aventuras, reto del día...$FIN"
+    agregar 3 Progreso "${GRIS}sesión diaria, fallos, examen, logros...$FIN"
     agregar 4 Crear "${GRIS}tus propias misiones$FIN"
     agregar '' ''
     agregar 0 Salir

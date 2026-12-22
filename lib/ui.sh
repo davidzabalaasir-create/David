@@ -18,10 +18,10 @@ fi
 
 usar_adornos() { # si|no
   if [[ $1 == si ]]; then
-    M_ESQ=(╔ ╗ ╚ ╝) M_HOR=═ M_VER=║ LLENO=█ VACIO=░ SI=✔ NO=✘ HUECO=· ESTRELLA=★ SIN_ESTRELLA=☆
+    M_ESQ=(╔ ╗ ╚ ╝) M_HOR=═ M_VER=║ LLENO=█ VACIO=░ SI=✔ NO=✘ HUECO=· ESTRELLA=★ SIN_ESTRELLA=☆ BLOQUE_SI=🟩 BLOQUE_NO=🟥
     INSIGNIA=('▓▒░ ' ' ░▒▓') FLECHAS='↑↓' SIGUE=→ TOCA=↻
   else
-    M_ESQ=(+ + + +) M_HOR='-' M_VER='|' LLENO='#' VACIO='.' SI='+' NO='x' HUECO='.' ESTRELLA='*' SIN_ESTRELLA='-'
+    M_ESQ=(+ + + +) M_HOR='-' M_VER='|' LLENO='#' VACIO='.' SI='+' NO='x' HUECO='.' ESTRELLA='*' SIN_ESTRELLA='-' BLOQUE_SI='#' BLOQUE_NO='.'
     INSIGNIA=('== ' ' ==') FLECHAS='Flechas:' SIGUE='->' TOCA='(!)'
   fi
 }

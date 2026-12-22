@@ -122,6 +122,7 @@ jugar_reto() {
       resta=$((limite - SECONDS))
       GANADO=$((50 + 50 * (resta > 0 ? resta : 0) / SEGUNDOS_POR_RETO))
       bien "¡Correcto! +$GANADO"
+      anotar_fallo "r.$1" 1
       return 0
     fi
     head -n 10 "$GB_ESTADO/salida"
@@ -129,6 +130,7 @@ jugar_reto() {
     mal "Esa no es la salida pedida."
   done
   mal "Tiempo agotado."
+  anotar_fallo "r.$1" 0
 }
 
 # comandos_de_retos ÍNDICE...: explica los comandos que van a hacer falta, ordenados

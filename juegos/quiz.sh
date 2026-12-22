@@ -194,6 +194,7 @@ preguntar() { # PREGUNTA
     ACIERTO=0
     mal "Era: ${PREGUNTAS[b + 1]}"
   fi
+  anotar_fallo "q.$1" "$ACIERTO"
   parrafo 2 "${PREGUNTAS[b + 5]}"
   explicar_mencionados "${PREGUNTAS[b]} ${PREGUNTAS[b + 1]}"
 }
@@ -232,7 +233,8 @@ jugar_quiz() {
     i=${cola[0]}
     cola=("${cola[@]:1}")
     printf '\n%sRepaso de fallos · quedan %d%s\n' "$MAGENTA" $((${#cola[@]} + 1)) "$FIN"
-    preguntar "$i" || { aviso "Los fallos que quedan volverán en el próximo quiz."; return 0; }
+    # Acertarla justo después de ver la respuesta no borra el fallo.
+    SIN_FALLOS=1 preguntar "$i" || { aviso "Los fallos que quedan volverán en el próximo quiz."; return 0; }
     if (( ACIERTO )); then anotar_respuesta "$i" 1; else cola+=("$i"); fi
   done
   cerrar_partida

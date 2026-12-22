@@ -1,10 +1,10 @@
-# shellcheck shell=bash
+# shellcheck shell=bash disable=SC2034
 # Duelo: dos personas, un teclado y los mismos retos del contrarreloj.
 
 RONDAS_DUELO=4
 
 jugar_duelo() {
-  local nombres=() puntos=(0 0) indices=() ronda i j t quien
+  local nombres=() puntos=(0 0) indices=() ronda i j t quien SIN_FALLOS=1 # juegan dos: no dice qué se te resiste a ti
   titulo "Duelo"
   echo "$RONDAS_DUELO rondas. Resolvéis el mismo reto por turnos: cuanto más rápido, más puntos."
   echo "Quien no juega no puede mirar. Escribe q para abandonar."

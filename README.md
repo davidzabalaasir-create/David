@@ -31,8 +31,11 @@ Muévete con las flechas y Enter, o escribe el número. `q` vuelve atrás.
 | | Contrarreloj | `contrarreloj` | 8 retos de una línea de un banco de 40, 45 segundos cada uno |
 | | El servidor fantasma | `aventura 1` | 10 capítulos de investigación, con guardado |
 | | El faro apagado | `aventura 2` | 6 capítulos de redes y scripts, con guardado |
+| | La puerta trasera | `aventura 3` | 8 capítulos: investiga un ataque por SSH y ciérralo |
+| | Reto del día | `reto` | 3 preguntas y 2 retos, iguales para todos, con un resultado para compartir |
 | | Duelo | `duelo` | Dos personas por turnos, con los mismos retos |
 | **Progreso** | Sesión diaria | `diario` | 5 preguntas y 3 retos, para jugar un rato cada día |
+| | Repaso de fallos | `fallos` | Lo que has fallado, hasta que lo domines, y los niveles que superaste con pistas |
 | | Examen | `examen` | Simulacro de 30 minutos sin ayudas, con nota y lista de repaso |
 | | Progreso y logros | `puntos` | Tu rango, racha, récords y logros |
 | | Certificado | `certificado [nombre]` | Tu diploma en HTML, para imprimir. Hay que aprobar el examen |
