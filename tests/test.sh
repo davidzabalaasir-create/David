@@ -1,29 +1,8 @@
 #!/usr/bin/env bash
 # Pruebas de BashGames: bash tests/test.sh
-# shellcheck disable=SC2016,SC1091,SC2034
+# shellcheck disable=SC2016,SC1091,SC2034,SC2154
 
-GB_RAIZ=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-TMPDIR=$(mktemp -d)
-GB_DATOS=$TMPDIR/datos
-GB_TMP=''
-export GB_RAIZ GB_DATOS TMPDIR
-source "$GB_RAIZ/lib/comun.sh"
-trap 'terminar_partida; rm -rf "$TMPDIR"' EXIT
-
-ok=0 ko=0
-prueba() { # prueba DESCRIPCIÓN CÓDIGO_ESPERADO COMANDO...
-  local desc=$1 quiero=$2 cod
-  shift 2
-  "$@" > "$TMPDIR/salida" 2>&1
-  cod=$?
-  if (( cod == quiero )); then ok=$((ok + 1)); else
-    ko=$((ko + 1))
-    echo "FALLO: $desc (código $cod, esperado $quiero)"
-    sed 's/^/    /' "$TMPDIR/salida"
-  fi
-}
-accion() { bash "$GB_RAIZ/lib/accion.sh" "$@"; }
-en_juego() { (cd "$GB_DIR" && bash -c "$1"); }
+source "$(dirname "${BASH_SOURCE[0]}")/comun.sh"
 
 for f in "$GB_RAIZ"/{bashgames.sh,lib/*.sh,lib/shell.rc,juegos/*.sh,tests/*.sh,paquetes/*/*.sh}; do prueba "sintaxis de $f" 0 bash -n "$f"; done
 
@@ -302,31 +281,41 @@ declare -A MAL_PAQUETE=(
   [permisos/05]='chmod 755 lanzador; chmod 777 publica'
   [permisos/06]='find sistema -type f -perm /6000 -exec chmod ug-s {} +'
   [permisos/07]="printf '%s\n' '#!/bin/bash' 'echo \"clave secreta\" > \"\$1\"' > guardar.sh"
+  [sistemas/01]="awk -F: '\$3 >= 1000 {print \$1}' sistema/etc/passwd > personas.txt"
+  [sistemas/02]="awk -F: '\$2 == \"\" {print \$1}' sistema/etc/shadow > abiertas.txt; sed -i 's/::/:!:/g' sistema/etc/shadow"
+  [sistemas/03]="printf '%s\\n' '2 30 * * * /opt/copia.sh' '*/15 * * * 1-5 /opt/revisa.sh' '0 8 1 * * /opt/informe.sh' > tareas.cron"
+  [sistemas/04]="printf '%s\\n' '[Unit]' After=network.target User=web '[Service]' ExecStart=/opt/web/servidor Restart=on-failure '[Install]' WantedBy=multi-user.target > web.service"
+  [sistemas/05]="grep Failed registro.txt | cut -d' ' -f6 | sort | uniq -c | sort -rn > caidas.txt"
+  [sistemas/06]="echo 'ana ALL=(ALL) NOPASSWD: ALL' > sudoers-ana; chmod 440 sudoers-ana"
+  [sistemas/07]="printf '%s\\n' '/var/log/tienda/*.log {' weekly 'rotate 7' compress missingok notifempty '}' > tienda.rotate"
+  [sistemas/08]="echo \"UUID=\$(grep '\"datos\"' discos.txt | sed 's/.*PARTUUID=\"\(.*\)\"/\1/') /datos ext4 defaults,nofail 0 2\" >> sistema/etc/fstab"
   [permisos/08]='find servidor -type d -perm -0002 > abiertas.txt; chmod +t servidor/cache')
 export GB_JUEGO=paquete GB_ARCHIVO
 # Una configuración de Git personal hostil no debe afectar a las misiones.
 export HOME_REAL=$HOME HOME=$TMPDIR/casa
 mkdir -p "$HOME"
 printf '[commit]\n\tgpgsign = true\n[init]\n\tdefaultBranch = otra\n[core]\n\thooksPath = /no\n' > "$HOME/.gitconfig"
-en_paquete() { (cargar_mision "$GB_ARCHIVO" && cd "$GB_DIR" && bash -c "$1") > /dev/null 2>&1; }
-prueba "hay 8 misiones de Git y 8 de permisos" 0 test "$TOTAL_GIT $TOTAL_PERMISOS" = '8 8'
-prueba "se leen los 16 títulos" 0 test "$(printf '%s\n' "${G_NOMBRES[@]:1}" "${P_NOMBRES[@]:1}" | grep -c .)" = 16
-for GB_ARCHIVO in "${G_ARCHIVOS[@]:1}" "${P_ARCHIVOS[@]:1}"; do
-  n=${GB_ARCHIVO#*/paquetes/}
+prueba "hay 8 misiones por paquete" 0 test "$TOTAL_GIT $TOTAL_PERMISOS $TOTAL_SISTEMAS $TOTAL_DOCKER" = '8 8 8 8'
+prueba "se leen los 32 títulos" 0 test "$(printf '%s\n' "${G_NOMBRES[@]:1}" "${P_NOMBRES[@]:1}" "${S_NOMBRES[@]:1}" "${D_NOMBRES[@]:1}" | grep -c .)" = 32
+for f in "${G_ARCHIVOS[@]:1}" "${P_ARCHIVOS[@]:1}" "${S_ARCHIVOS[@]:1}"; do
+  n=${f#*/paquetes/}
   n=${n%%-*}
   if [[ $n == git/* ]] && ! command -v git > /dev/null; then echo "Omitida $n: falta git"; continue; fi
-  crear_partida
-  (cargar_mision "$GB_ARCHIVO" && cd "$GB_DIR" && preparar)
-  prueba "$n: título" 0 test "$(cargar_mision "$GB_ARCHIVO"; echo "$NOMBRE")" = "$(nombre_mision "$GB_ARCHIVO")"
-  prueba "$n sin resolver" 1 accion comprobar
-  en_paquete "${MAL_PAQUETE[$n]}"
-  prueba "$n mal resuelta" 1 accion comprobar
-  prueba "$n reiniciar" 0 accion reiniciar
-  prueba "$n tras reiniciar" 1 accion comprobar
-  en_paquete "$(cargar_mision "$GB_ARCHIVO"; printf '%s' "$SOLUCION")"
-  prueba "$n resuelta" 10 accion comprobar
-  prueba "$n: pistas" 0 test "$(accion pista | grep -c 'Pista 1')" = 1
+  probar_paquete "$f" "${MAL_PAQUETE[$n]}"
 done
+# Otras formas válidas de escribir lo mismo.
+otra_solucion() { # ARCHIVO SOLUCIÓN
+  GB_ARCHIVO=$1
+  crear_partida
+  (cargar_mision "$1" && cd "$GB_DIR" && preparar)
+  en_paquete "$2"
+  prueba "otra solución de ${1##*/}" 10 accion comprobar
+}
+otra_solucion "${S_ARCHIVOS[3]}" "printf '%s\n' '# mis tareas' '0 8 1 * * /opt/informe.sh' '0,15,30,45 * * * mon-fri /opt/revisa.sh' '30 02 * * 0-7 /opt/copia.sh' > tareas.cron"
+otra_solucion "${S_ARCHIVOS[6]}" "echo 'ana  ALL = ( root ) NOPASSWD : /usr/bin/systemctl restart nginx' > sudoers-ana; chmod 440 sudoers-ana"
+if command -v visudo > /dev/null; then
+  prueba "sudoers: la solución tiene sintaxis válida" 0 bash -c 'echo "ana ALL=(root) NOPASSWD: /usr/bin/systemctl restart nginx" | visudo -cf -'
+fi
 terminar_partida
 HOME=$HOME_REAL
 
@@ -360,7 +349,8 @@ declare -A CASOS=(
   ["${SOLUCIONES[7]}"]='ln find test rm'
   ["${T_SOLUCIONES[3]}"]='if echo'
   ["${I_SOLUCIONES[4]}"]='echo > >>'
-  ['git add . && git commit -m "x"; git add y']='git add git commit')
+  ['git add . && git commit -m "x"; git add y']='git add git commit'
+  ['docker run -d alpine sh; docker ps -a | grep x']='docker run docker ps grep |')
 CASOS["${SOLUCIONES[22]}"]='cat mktemp exit export trap chmod >'
 for i in "${!CASOS[@]}"; do
   extraer_comandos "$i"
@@ -369,7 +359,7 @@ done
 con_lista() { [[ $(explicar_comandos "$1") == *'Comandos que te servirán'* ]]; }
 for i in "${SOLUCIONES[@]:1}" "${T_SOLUCIONES[@]:1}" "${I_SOLUCIONES[@]:1}"; do prueba "explica: ${i%%$'\n'*}" 0 con_lista "$i"; done
 for ((i = 1; i < ${#RETOS[@]}; i += 2)); do prueba "explica: ${RETOS[i]}" 0 con_lista "${RETOS[i]}"; done
-for GB_ARCHIVO in "${G_ARCHIVOS[@]:1}" "${P_ARCHIVOS[@]:1}" "$DIR_MIAS/gatos.sh"; do
+for GB_ARCHIVO in "${D_ARCHIVOS[@]:1}" "$DIR_MIAS/gatos.sh"; do
   prueba "explica: $GB_ARCHIVO" 0 test "$(cargar_mision "$GB_ARCHIVO"; listar_comandos_mision | grep -c 'te servirán')" = 1
 done
 for i in aventura aventura2; do
@@ -414,20 +404,64 @@ prueba "chuleta: solo lo resuelto" 0 test "$(apuntes | tr -cd '\0' | wc -c)" -eq
 ver_chuleta XARGS > "$TMPDIR/chuleta"
 prueba "chuleta: filtra por palabra" 0 test "$(grep -c 'Idea clave' "$TMPDIR/chuleta")" = 1
 calcular_logros
-prueba "logros: solo el primero" 0 test "${CUMPLIDOS[*]}" = '1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0'
+prueba "logros: solo el primero" 0 test "${CUMPLIDOS[*]}" = '1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0'
 prueba "logros: se anuncian" 0 test "$(anunciar_logros | grep -c desbloqueado)" = 1
 prueba "logros: solo una vez" 0 test "$(anunciar_logros | grep -c desbloqueado)" = 0
 for ((i = 1; i <= TOTAL_MISIONES; i++)); do guardar "mision.$i" 100; done
 for ((i = 1; i <= TOTAL_TALLER; i++)); do guardar "taller.$i" 100; done
 for ((i = 0; i < 20; i++)); do guardar "repaso.$i.caja" 3; done
 for ((i = 1; i <= TOTAL_INICIO; i++)); do guardar "inicio.$i" 100; done
-for ((i = 1; i <= 8; i++)); do guardar "git.$i" 100; guardar "permisos.$i" 100; done
+for ((i = 1; i <= 8; i++)); do guardar "git.$i" 100; guardar "permisos.$i" 100; guardar "sistemas.$i" 100; guardar "docker.$i" 100; done
+guardar historia 1; guardar certificado 1
 guardar aventura2 1; guardar duelo 1; guardar autor 1; guardar examen 70; guardar quiz 100; guardar contrarreloj 700; guardar aventura 1; guardar racha.max 7
 calcular_logros
-prueba "logros: todos" 0 test "${CUMPLIDOS[*]}" = '1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1'
+prueba "logros: todos" 0 test "${CUMPLIDOS[*]}" = '1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1'
 prueba "logros: uno por condición" 0 test "${#LOGROS[@]}" = "${#CUMPLIDOS[@]}"
 prueba "diario: abandonar no cuenta" 1 jugar_diario < <(echo q)
 prueba "diario: no se marca" 0 test "$(leer_punto diario.ultimo)" = 0
+
+# --- Modo historia ---
+source "$GB_RAIZ/juegos/historia.sh"
+rm -rf "$GB_DATOS"
+prueba "historia: 8 capítulos con texto y pasos" 0 test "${#H_TITULOS[@]} ${#H_TEXTOS[@]} ${#H_PASOS[@]}" = '9 9 9'
+for paso in $(printf '%s ' "${H_PASOS[@]}"); do prueba "historia: existe $paso" 0 test -n "$(nombre_paso "$paso")"; done
+capitulo_actual
+prueba "historia: empieza en el primer paso" 0 test "$H_CAPITULO $H_PROXIMO" = '1 inicio:1'
+for ((i = 1; i <= 7; i++)); do guardar "inicio.$i" 80; done
+capitulo_actual
+prueba "historia: se desbloquea el capítulo 2" 0 test "$H_CAPITULO $H_PROXIMO" = '2 inicio:8'
+prueba "historia: no deja saltar capítulos" 0 test "$(jugar_historia < <(printf '5\n0\n') | grep -c 'sigue bloqueado')" = 1
+for paso in $(printf '%s ' "${H_PASOS[@]}"); do
+  case $paso in misiones:*) guardar "mision.${paso#*:}" 60 ;; aventura:1) guardar aventura 1 ;; aventura:2) guardar aventura2 1 ;; examen) ;; *) guardar "${paso/:/.}" 60 ;; esac
+done
+guardar examen 49
+capitulo_actual
+prueba "historia: falta aprobar el examen" 0 test "$H_CAPITULO $H_PROXIMO" = '8 examen'
+guardar examen 50
+prueba "historia: final" 0 test "$(jugar_historia < <(echo 0) | grep -c 'Te la has ganado')" = 1
+prueba "historia: queda terminada" 0 test "$(leer_punto historia)" = 1
+rm -rf "$GB_DATOS"
+DOCKER_OK=0
+for paso in ${H_PASOS[7]}; do case $paso in misiones:*) guardar "mision.${paso#*:}" 60 ;; aventura:2) guardar aventura2 1 ;; docker:*) ;; *) guardar "${paso/:/.}" 60 ;; esac; done
+contar_capitulo 7
+prueba "historia: sin Docker se saltan sus pasos" 0 test "$H_HECHOS $H_TOTAL $H_PROXIMO" = '4 4 '
+
+# --- Certificado ---
+export XDG_DATA_HOME=$TMPDIR/xdg-cert
+mkdir -p "$XDG_DATA_HOME/bashgames" "$TMPDIR/cert"
+cert() { (cd "$TMPDIR/cert" && bash "$GB_RAIZ/bashgames.sh" certificado "$@"); }
+echo 'examen 49' > "$XDG_DATA_HOME/bashgames/puntos"
+prueba "certificado: exige aprobar" 1 cert Ana
+echo 'examen 92' > "$XDG_DATA_HOME/bashgames/puntos"
+prueba "certificado: exige un nombre" 1 cert < <(echo)
+prueba "certificado: se crea" 0 cert 'Ana <b>&' López
+prueba "certificado: escapa el nombre" 0 grep -qF 'Ana &lt;b&gt;&amp; López' "$TMPDIR/cert/certificado-bashgames.html"
+prueba "certificado: lleva la nota" 0 grep -qF '92/100' "$TMPDIR/cert/certificado-bashgames.html"
+prueba "certificado: se puede repetir" 0 cert Ana
+echo 'algo mío' > "$TMPDIR/cert/certificado-bashgames.html"
+prueba "certificado: no pisa otro archivo" 1 cert Ana
+prueba "certificado: el otro archivo sigue igual" 0 grep -qx 'algo mío' "$TMPDIR/cert/certificado-bashgames.html"
+unset XDG_DATA_HOME
 
 # --- Puntuación y programa principal ---
 rm -rf "$GB_DATOS"
@@ -447,6 +481,7 @@ prueba "misión inexistente" 2 bash "$GB_RAIZ/bashgames.sh" --permitir-root misi
 if (( EUID == 0 )); then prueba "rechaza root" 1 bash "$GB_RAIZ/bashgames.sh" aventura; fi
 
 prueba "permisos inexistente" 2 bash "$GB_RAIZ/bashgames.sh" --permitir-root permisos 9
+prueba "sistemas inexistente" 2 bash "$GB_RAIZ/bashgames.sh" --permitir-root sistemas 9
 prueba "aventura inexistente" 2 bash "$GB_RAIZ/bashgames.sh" --permitir-root aventura 3
 prueba "menú: abre y sale" 0 bash "$GB_RAIZ/bashgames.sh" < <(echo 0)
 

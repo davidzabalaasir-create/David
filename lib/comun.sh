@@ -104,9 +104,24 @@ matar_procesos() {
   rm -f "$GB_ESTADO/procesos"
 }
 
+# Borra lo que crean las misiones de Docker: solo lo que se llama bashgames-ALGO.
+limpiar_docker() {
+  local lista
+  mapfile -t lista < <(docker ps -a --format '{{.Names}}' 2> /dev/null | grep '^bashgames-')
+  if ((${#lista[@]})); then docker rm -f "${lista[@]}" > /dev/null 2>&1; fi
+  mapfile -t lista < <(docker images --format '{{.Repository}}:{{.Tag}}' 2> /dev/null | grep '^bashgames-')
+  if ((${#lista[@]})); then docker rmi -f "${lista[@]}" > /dev/null 2>&1; fi
+  mapfile -t lista < <(docker network ls --format '{{.Name}}' 2> /dev/null | grep '^bashgames-')
+  if ((${#lista[@]})); then docker network rm "${lista[@]}" > /dev/null 2>&1; fi
+  mapfile -t lista < <(docker volume ls --format '{{.Name}}' 2> /dev/null | grep '^bashgames-')
+  if ((${#lista[@]})); then docker volume rm "${lista[@]}" > /dev/null 2>&1; fi
+  return 0
+}
+
 terminar_partida() {
   [[ -n ${GB_TMP:-} && $GB_TMP == */bashgames.* && -d $GB_TMP ]] || return 0
   matar_procesos
+  if [[ -f $GB_ESTADO/docker ]]; then limpiar_docker; fi
   chmod -R u+rwx "$GB_TMP" 2> /dev/null
   rm -rf -- "$GB_TMP"
   GB_TMP=''

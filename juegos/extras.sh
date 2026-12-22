@@ -38,6 +38,14 @@ apuntes() {
     if (( $(leer_punto "git.$n") == 0 )); then continue; fi
     printf '%s\0' "$(apunte_archivo "${G_ARCHIVOS[n]}" Git)"
   done
+  for ((n = 1; n <= TOTAL_SISTEMAS; n++)); do
+    if (( $(leer_punto "sistemas.$n") == 0 )); then continue; fi
+    printf '%s\0' "$(apunte_archivo "${S_ARCHIVOS[n]}" Sistemas)"
+  done
+  for ((n = 1; n <= TOTAL_DOCKER; n++)); do
+    if (( $(leer_punto "docker.$n") == 0 )); then continue; fi
+    printf '%s\0' "$(apunte_archivo "${D_ARCHIVOS[n]}" Docker)"
+  done
 }
 
 ver_chuleta() { # [PALABRA]
@@ -72,11 +80,15 @@ LOGROS=(
   'Viajero del tiempo|completa las misiones de Git'
   'Farero|termina la segunda aventura'
   'Cara a cara|juega un duelo'
-  'Autor|crea y prueba una misión propia')
+  'Autor|crea y prueba una misión propia'
+  'Al mando|completa la administración de sistemas'
+  'Estibador|completa las misiones de Docker'
+  'Fin de la historia|termina el modo historia'
+  'Con diploma|consigue tu certificado')
 
 # Deja en CUMPLIDOS un 1 o un 0 por cada logro, en el mismo orden.
 calcular_logros() {
-  local n hechas=0 perfectas=0 arreglos pasos permisos git firmes=0 red=0
+  local n hechas=0 perfectas=0 arreglos pasos permisos git sistemas docker firmes=0 red=0
   for ((n = 1; n <= TOTAL_MISIONES; n++)); do
     punto "mision.$n"
     hechas=$((hechas + (REPLY > 0))) perfectas=$((perfectas + (REPLY == 100)))
@@ -87,13 +99,17 @@ calcular_logros() {
   contar_hechos inicio "$TOTAL_INICIO"; pasos=$HECHOS
   contar_hechos permisos "$TOTAL_PERMISOS"; permisos=$HECHOS
   contar_hechos git "$TOTAL_GIT"; git=$HECHOS
+  contar_hechos sistemas "$TOTAL_SISTEMAS"; sistemas=$HECHOS
+  contar_hechos docker "$TOTAL_DOCKER"; docker=$HECHOS
   CUMPLIDOS=($((hechas > 0)) $((hechas * 2 >= TOTAL_MISIONES)) $((hechas == TOTAL_MISIONES))
     $((perfectas >= 10)) $((arreglos == TOTAL_TALLER)) $((firmes >= 20))
     $(($(leer_punto quiz) == 100)) $(($(leer_punto contrarreloj) >= 700))
     $(($(leer_punto aventura) > 0)) $(($(leer_punto racha.max) >= 7))
     $((pasos == TOTAL_INICIO)) $((red == 6)) $(($(leer_punto examen) >= 70))
     $((permisos == TOTAL_PERMISOS)) $((git == TOTAL_GIT)) $(($(leer_punto aventura2) > 0))
-    $(($(leer_punto duelo) > 0)) $(($(leer_punto autor) > 0)))
+    $(($(leer_punto duelo) > 0)) $(($(leer_punto autor) > 0))
+    $((sistemas == TOTAL_SISTEMAS)) $((docker == TOTAL_DOCKER)) $(($(leer_punto historia) > 0))
+    $(($(leer_punto certificado) > 0)))
 }
 
 ver_logros() {

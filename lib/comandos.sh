@@ -94,6 +94,18 @@ declare -A GLOSARIO=(
   ['git bisect']='busca por mitades el commit que rompió algo. run: lo hace solo con un script'
   ['git rev-parse']='da el hash completo de un commit o una rama'
   ['git stash']='aparta los cambios sin commit. pop: los recupera'
+  # Docker
+  ['docker run']='crea y arranca un contenedor. --name: nombre · -d: en segundo plano · --rm: lo borra al acabar'
+  ['docker ps']='lista los contenedores en marcha. -a: también los parados'
+  ['docker logs']='muestra lo que ha escrito un contenedor. -f: en directo'
+  ['docker stop']='detiene un contenedor sin borrarlo'
+  ['docker rm']='borra un contenedor. -f: aunque esté en marcha'
+  ['docker exec']='ejecuta algo dentro de un contenedor en marcha. -it NOMBRE sh: abre una terminal'
+  ['docker build']='crea una imagen a partir de un Dockerfile. -t: su nombre'
+  ['docker images']='lista las imágenes que tienes'
+  ['docker inspect']='muestra toda la configuración de un contenedor o una imagen'
+  ['docker volume']='gestiona volúmenes, los datos que sobreviven al contenedor. create · ls · rm'
+  ['docker network']='gestiona redes entre contenedores. create · connect · ls'
   # Símbolos
   ['|']='pasa la salida de un comando al siguiente'
   ['>']='guarda la salida en un archivo (lo sobrescribe)'
@@ -104,7 +116,7 @@ declare -A GLOSARIO=(
 # extraer_comandos TEXTO: deja en COMANDOS_VISTOS los comandos que se ejecutan
 # en él, por orden de aparición. Es aproximado: mira qué palabra abre cada orden.
 extraer_comandos() {
-  local texto=$1 resto='' w clave abre=1 prefijo=0 git=0 palabras=() s simbolos=() IFS=$' \t\n'
+  local texto=$1 resto='' w clave abre=1 prefijo=0 grupo='' palabras=() s simbolos=() IFS=$' \t\n'
   local -A ya=()
   COMANDOS_VISTOS=()
   # Lo que va entre comillas simples o en una cuenta (( )) no son comandos.
@@ -122,11 +134,12 @@ extraer_comandos() {
   for s in '|' ';' '&' '(' ')' '{' '}' '`' '!' $'\n'; do texto=${texto//"$s"/ ; }; done
   read -r -d '' -a palabras <<< "$texto"
   for w in "${palabras[@]}"; do
-    if ((git)); then
-      git=0 abre=0 clave="git $w"
+    if [[ -n $grupo ]]; then
+      clave="$grupo $w"
+      grupo='' abre=0
     elif [[ $w == ';' || $w == -exec ]]; then abre=1 prefijo=0; continue
     elif ((!abre)); then continue
-    elif [[ $w == git ]]; then git=1; continue
+    elif [[ $w == git || $w == docker ]]; then grupo=$w; continue
     elif [[ $w =~ ^(do|then|else|elif|sudo)$ || $w =~ ^[A-Za-z_][A-Za-z_0-9]*= ]]; then continue
     elif ((prefijo)) && [[ $w == -* ]]; then continue
     else
@@ -166,7 +179,7 @@ explicar_mencionados() {
   if [[ -n ${GB_EXAMEN:-} ]]; then return 0; fi
   texto=${1//[^a-z0-9_ -]/ }
   for w in $texto; do
-    if [[ $previa == git ]]; then w="git $w"; fi
+    if [[ $previa == git || $previa == docker ]]; then w="$previa $w"; fi
     previa=$w
     # Palabras que en una frase no suelen ser el comando.
     case $w in for | if | while | case | 'test' | file | 'read') continue ;; esac

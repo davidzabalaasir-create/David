@@ -25,7 +25,7 @@ medir_pantalla() {
   local filas=0
   COMPACTO=0
   if [[ -t 1 ]]; then read -r filas _ < <(stty size 2> /dev/null < /dev/tty); fi
-  if ((filas > 0 && filas < 48)); then COMPACTO=1; fi
+  if ((filas > 0 && filas < 52)); then COMPACTO=1; fi
 }
 espacio() { if ((!${COMPACTO:-0})); then echo; fi; }
 
@@ -63,7 +63,8 @@ opcion() {
   local visible=$2 c hueco
   for c in "$GRIS" "$AMARILLO" "$FIN"; do if [[ -n $c ]]; then visible=${visible//"$c"/}; fi; done
   hueco=$((${ANCHO_OPCION:-27} - ${#visible}))
-  printf '  %s%2s%s  %s%*s%s\n' "$NEGRITA" "$1" "$FIN" "$2" "$((hueco > 1 ? hueco : 1))" '' "${3:-}"
+  # El relleno se calcula aparte: %2s cuenta bytes, no letras.
+  printf '  %*s%s%s%s  %s%*s%s\n' $((2 - ${#1})) '' "$NEGRITA" "$1" "$FIN" "$2" "$((hueco > 1 ? hueco : 1))" '' "${3:-}"
 }
 
 dias() { if (($1 == 1)); then echo '1 día'; else echo "$1 días"; fi; }
