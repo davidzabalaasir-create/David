@@ -114,9 +114,9 @@ prueba "dos pistas dejan 60 puntos" 0 test "$(puntos_con_pistas)" = 60
 
 # --- Quiz ---
 source "$GB_RAIZ/juegos/quiz.sh"
-prueba "quiz: 100 preguntas de 6 elementos" 0 test "${#PREGUNTAS[@]}" = 600
+prueba "quiz: 130 preguntas de 6 elementos" 0 test "${#PREGUNTAS[@]}" = 780
 prueba "quiz: enunciados sin repetir" 0 test \
-  "$(for ((i = 0; i < ${#PREGUNTAS[@]}; i += 6)); do echo "${PREGUNTAS[i]}"; done | sort -u | grep -c .)" = 100
+  "$(for ((i = 0; i < ${#PREGUNTAS[@]}; i += 6)); do echo "${PREGUNTAS[i]}"; done | sort -u | grep -c .)" = 130
 for ((i = 0; i < ${#PREGUNTAS[@]}; i += 6)); do
   distintas=$(printf '%s\n' "${PREGUNTAS[@]:i + 1:4}" | sort -u | grep -c .)
   prueba "quiz: opciones de «${PREGUNTAS[i]}»" 0 test "$distintas" = 4
@@ -179,8 +179,11 @@ ESPERADO=(3 'ana luis nginx eva' 1155 '10:03 ERROR disco db1 10:04 INFO login we
   '10:08 INFO fin web1 10:07 ERROR memoria web3 10:06 DEBUG cache db1 10:05 ERROR red web2 10:04 INFO login web1 10:03 ERROR disco db1 10:02 DEBUG carga web2 10:01 INFO inicio web1'
   '3:10:03 ERROR disco db1 5:10:05 ERROR red web2 7:10:07 ERROR memoria web3' 'luis eva'
   '10:01 INFO inicio srv1 10:02 DEBUG carga srv2 10:03 ERROR disco db1 10:04 INFO login srv1 10:05 ERROR red srv2 10:06 DEBUG cache db1 10:07 ERROR memoria srv3 10:08 INFO fin srv1'
-  'rojo,azul,verde,rojo,negro,azul,rojo' 4 alquiler '10:07 ERROR memoria web3')
-prueba "contrarreloj: 24 retos con su salida esperada" 0 test "${#RETOS[@]} ${#ESPERADO[@]}" = '48 24'
+  'rojo,azul,verde,rojo,negro,azul,rojo' 4 alquiler '10:07 ERROR memoria web3'
+  'web db cache' 2 'nginx node postgres redis' db 'RUN apk add curl RUN adduser -D app' alpine
+  'root soporte' 'daemon www' '30 2 * * * /opt/copia.sh */15 * * * * /opt/revisa.sh 0 8 1 * * /opt/informe.sh'
+  '/opt/copia.sh /opt/revisa.sh /opt/informe.sh' 5 '10.0.0.7 10.0.0.9' 10.0.0.9 2222 '22 80 443' 2)
+prueba "contrarreloj: 40 retos con su salida esperada" 0 test "${#RETOS[@]} ${#ESPERADO[@]}" = '80 40'
 for ((i = 0; i < ${#RETOS[@]} / 2; i++)); do
   ejecutar_reto "${RETOS[i * 2 + 1]}" 5
   prueba "reto $i" 0 test "$(salida_normal | paste -sd' ' -)" = "${ESPERADO[i]}"

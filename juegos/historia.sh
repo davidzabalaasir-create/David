@@ -139,7 +139,7 @@ jugar_historia() {
         guardar historia 1
         anotar_racha
       fi
-      printf '\nConsigue tu diploma con: ./bashgames.sh certificado\n'
+      printf '\nConsigue tu diploma con: %s certificado\n' "${GB_ORDEN:-./bashgames.sh}"
     fi
     printf '\n'
     opcion 0 Volver

@@ -18,7 +18,7 @@ hacer_certificado() { # [NOMBRE]
   nota=$(leer_punto examen)
   if ((nota < 50)); then
     mal "Para conseguirlo tienes que aprobar el examen (50 o más). Tu mejor nota: $nota."
-    echo "Prepárate y preséntate con: ./bashgames.sh examen"
+    echo "Prepárate y preséntate con: $GB_ORDEN examen"
     return 1
   fi
   # Solo se sobrescribe un certificado anterior, nunca otro archivo.
@@ -59,7 +59,7 @@ $marca
   footer { font-size: 13px; color: #9aa3c4 }
 </style>
 <main>
-  <p class="orden">\$ ./bashgames.sh certificado</p>
+  <p class="orden">\$ $GB_ORDEN certificado</p>
   <h1>Este certificado reconoce a</h1>
   <p class="nombre">$(escapar_html "$nombre")</p>
   <p>por aprobar el examen de BashGames, resolviendo problemas de Linux en una terminal de verdad.</p>

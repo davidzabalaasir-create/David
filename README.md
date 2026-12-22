@@ -19,8 +19,8 @@ Mini juegos para aprender Linux en una terminal de verdad: desde cero hasta nive
 | | Docker | `docker [N]` | 8 misiones: contenedores, imágenes, volúmenes, redes y seguridad |
 | | Taller | `taller [N]` | 8 scripts con errores clásicos que tienes que arreglar |
 | **Jugar** | Modo historia | `historia` | Una campaña de 8 capítulos que une todos los juegos y se va desbloqueando |
-| | Quiz | `quiz` | 10 preguntas de un banco de 100, con repaso espaciado |
-| | Contrarreloj | `contrarreloj` | 8 retos de una línea de un banco de 24, 45 segundos cada uno |
+| | Quiz | `quiz` | 10 preguntas de un banco de 130, con repaso espaciado |
+| | Contrarreloj | `contrarreloj` | 8 retos de una línea de un banco de 40, 45 segundos cada uno |
 | | El servidor fantasma | `aventura 1` | 10 capítulos de investigación, con guardado |
 | | El faro apagado | `aventura 2` | 6 capítulos de redes y scripts, con guardado |
 | | Duelo | `duelo` | Dos personas por turnos, con los mismos retos |
@@ -33,6 +33,15 @@ Mini juegos para aprender Linux en una terminal de verdad: desde cero hasta nive
 | **Crear** | Tus misiones | `mias` | Crea, prueba y comparte tus propias misiones |
 
 Cada comando va detrás de `./bashgames.sh`, por ejemplo `./bashgames.sh git 3`. En el menú, Enter te lleva al siguiente paso recomendado.
+
+### Instalar
+
+```bash
+./instalar.sh            # instala o actualiza, sin root
+./instalar.sh --quitar   # desinstala y conserva tu progreso
+```
+
+Después basta con escribir `bashgames` en cualquier carpeta, y el tabulador completa los juegos (con el paquete `bash-completion`). Se instala en `~/.local/lib/bashgames`; no modifica tu `.bashrc` ni toca nada que no haya creado.
 
 ### Cómo te ayuda a aprender
 
@@ -78,5 +87,8 @@ El progreso y tus misiones se guardan en `~/.local/share/bashgames/`. Si jugabas
 
 ```bash
 bash tests/test.sh
+bash tests/instalar.sh
 bash tests/docker.sh   # solo con Docker en marcha
 ```
+
+GitHub las ejecuta con cada cambio, en Linux y en macOS (`.github/workflows/pruebas.yml`).

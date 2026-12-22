@@ -10,6 +10,9 @@ GB_RAIZ=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd) || exit 1
 GB_DATOS=${XDG_DATA_HOME:-$HOME/.local/share}/bashgames
 GB_TMP=''
 export GB_RAIZ GB_DATOS
+# Cómo se escribe la orden en los mensajes: instalado, se llama "bashgames".
+GB_ORDEN=./bashgames.sh
+if [[ ${0##*/} == bashgames ]]; then GB_ORDEN=bashgames; fi
 
 # shellcheck source=lib/comun.sh
 source "$GB_RAIZ/lib/comun.sh"
@@ -31,7 +34,7 @@ trap 'exit 129' HUP
 
 ayuda() {
   cat <<FIN_AYUDA
-Uso: ./bashgames.sh [--permitir-root] [juego]
+Uso: $GB_ORDEN [--permitir-root] [juego]
 
 Aprender
   inicio [N]      Primeros pasos, para empezar desde cero (N: del 1 al $TOTAL_INICIO)

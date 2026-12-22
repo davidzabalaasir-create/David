@@ -61,7 +61,7 @@ mia_nueva() {
   mkdir -p "$DIR_MIAS" && crear_plantilla > "$f" || return 1
   bien "Creada con un ejemplo que ya funciona:"
   echo "  $f"
-  echo "Edítala y pruébala con: ./bashgames.sh mias probar $id"
+  echo "Edítala y pruébala con: $GB_ORDEN mias probar $id"
 }
 
 # Una misión vale si sin tocar nada falla y con su solución se supera.
@@ -111,7 +111,7 @@ mia_instalar() {
   aviso "Una misión es un programa que se ejecuta con tus permisos. Instala solo las de gente de confianza."
   read -r -p "¿La has leído y quieres instalarla? [s/N]: " op || { echo; return 1; }
   if [[ ${op,,} != s* ]]; then echo "No se ha instalado."; return 1; fi
-  mkdir -p "$DIR_MIAS" && cp "$f" "$DIR_MIAS/$id.sh" && bien "Instalada. Juégala con: ./bashgames.sh mias $id"
+  mkdir -p "$DIR_MIAS" && cp "$f" "$DIR_MIAS/$id.sh" && bien "Instalada. Juégala con: $GB_ORDEN mias $id"
 }
 
 mia_jugar() {
@@ -146,7 +146,7 @@ jugar_mias() { # [nueva|probar|instalar] [ARGUMENTO], o un identificador
     printf '\n'
     opcion n 'Crear una nueva'
     opcion 0 'Volver'
-    printf '\n%sPara compartir una, envía su archivo. Para añadir la de otra persona:\n./bashgames.sh mias instalar ARCHIVO\n%s%s\n\n' "$GRIS" "$AVISO_REAL" "$FIN"
+    printf '\n%sPara compartir una, envía su archivo. Para añadir la de otra persona:\n%s mias instalar ARCHIVO\n%s%s\n\n' "$GRIS" "$GB_ORDEN" "$AVISO_REAL" "$FIN"
     read -r -p 'Elige: ' op || { echo; return 0; }
     case $op in
       0 | '') return 0 ;;
