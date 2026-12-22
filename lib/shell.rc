@@ -1,0 +1,23 @@
+# shellcheck shell=bash
+# Configuración del Bash que se abre dentro de una partida.
+unset HISTFILE
+PS1='\[\e[1;32m\]gamebash\[\e[0m\]:\[\e[1;34m\]\w\[\e[0m\]\$ '
+ls --color=auto / > /dev/null 2>&1 && alias ls='ls --color=auto'
+
+# Cada orden corre en otro proceso; el código 10 significa "partida terminada".
+_gb() {
+  bash "$GB_RAIZ/lib/accion.sh" "$@"
+  if (( $? == 10 )); then exit 0; fi
+}
+mision()    { _gb mision; }
+pista()     { _gb pista; }
+abandonar() { exit 0; }
+if [[ $GB_JUEGO == misiones ]]; then
+  comprobar() { _gb comprobar; }
+  reiniciar() { cd "$GB_DIR" && _gb reiniciar; }
+else
+  resolver() { _gb resolver "$@"; }
+fi
+
+cd "$GB_DIR" || exit 1
+mision
