@@ -688,47 +688,10 @@ jugar_mision() {
   guardar_max "mision.$1" "$p"
   anotar_racha
   bien "¡Misión $1 completada! +$p puntos"
-  printf '\n%sUna solución:%s\n' "$NEGRITA" "$FIN"
-  printf '%s\n' "${SOLUCIONES[$1]}" | sed 's/^/    /'
-  printf '%sIdea clave:%s %s\n' "$NEGRITA" "$FIN" "${LECCIONES[$1]}"
-}
-
-# Primera misión sin completar (vacío si no queda ninguna).
-mision_pendiente() {
-  local n
-  for ((n = 1; n <= TOTAL_MISIONES; n++)); do
-    if (( $(leer_punto "mision.$n") == 0 )); then echo "$n"; return; fi
-  done
+  printf '\nUna solución:\n'
+  mostrar_apunte "${NOMBRES[$1]}" "${SOLUCIONES[$1]}" "${LECCIONES[$1]}"
 }
 
 jugar_misiones() {
-  local n p op siguiente=${1:-}
-  if [[ -n $siguiente ]]; then
-    [[ $siguiente =~ ^[1-9][0-9]?$ ]] && (( siguiente <= TOTAL_MISIONES )) ||
-      { mal "La misión debe ser un número del 1 al $TOTAL_MISIONES."; return 2; }
-    jugar_mision "$siguiente"
-    return
-  fi
-  while true; do
-    titulo "Misiones"
-    siguiente=''
-    for ((n = 1; n <= TOTAL_MISIONES; n++)); do
-      p=$(leer_punto "mision.$n")
-      if (( p > 0 )); then
-        printf '%s%2d) %s [%d]%s\n' "$VERDE" "$n" "${NOMBRES[n]}" "$p" "$FIN"
-      else
-        printf '%2d) %s\n' "$n" "${NOMBRES[n]}"
-        siguiente=${siguiente:-$n}
-      fi
-    done
-    echo ' 0) Volver'
-    read -r -p "Elige${siguiente:+ [Enter = $siguiente]}: " op || { echo; return 0; }
-    op=${op:-${siguiente:-0}}
-    if [[ $op == 0 ]]; then return 0; fi
-    if [[ $op =~ ^[1-9][0-9]?$ ]] && (( op <= TOTAL_MISIONES )); then
-      jugar_mision "$op"
-    else
-      mal "Opción no válida."
-    fi
-  done
+  elegir_nivel Misiones mision "$TOTAL_MISIONES" NOMBRES jugar_mision "${1:-}"
 }

@@ -76,6 +76,22 @@ for ((GB_MISION = 1; GB_MISION <= TOTAL_MISIONES; GB_MISION++)); do
   for pid in "${pids[@]}"; do prueba "misión $GB_MISION sin proceso $pid" 1 vivo "$pid"; done
 done
 
+# --- Taller: el script roto falla y el corregido pasa ---
+source "$GB_RAIZ/juegos/taller.sh"
+GB_JUEGO=taller
+prueba "el taller tiene todos los textos" 0 test \
+  "${#T_NOMBRES[@]} ${#T_ARCHIVOS[@]} ${#T_TEXTOS[@]} ${#T_ROTOS[@]} ${#T_SOLUCIONES[@]} ${#T_PISTAS_A[@]} ${#T_PISTAS_B[@]} ${#T_LECCIONES[@]}" = '9 9 9 9 9 9 9 9'
+for ((GB_MISION = 1; GB_MISION <= TOTAL_TALLER; GB_MISION++)); do
+  crear_partida
+  (cd "$GB_DIR" && preparar_taller "$GB_MISION")
+  prueba "taller $GB_MISION roto" 1 accion comprobar
+  printf '%s\n' "${T_SOLUCIONES[GB_MISION]}" > "$GB_DIR/${T_ARCHIVOS[GB_MISION]}"
+  prueba "taller $GB_MISION arreglado" 10 accion comprobar
+  prueba "taller $GB_MISION reiniciar" 0 accion reiniciar
+  prueba "taller $GB_MISION roto de nuevo" 1 accion comprobar
+done
+GB_JUEGO=misiones
+
 # --- Pistas ---
 GB_MISION=1
 crear_partida
@@ -184,6 +200,28 @@ for ((c = 1; c <= TOTAL_CAPITULOS; c++)); do
 done
 prueba "aventura: 1000 puntos" 0 test "$(leer_estado resultado)" = 1000
 
+# --- Chuleta, logros y sesión diaria ---
+source "$GB_RAIZ/juegos/extras.sh"
+rm -rf "$GB_DATOS"
+prueba "chuleta vacía" 0 test "$(apuntes | wc -c)" -eq 0
+guardar mision.4 100; guardar taller.2 60
+prueba "chuleta: solo lo resuelto" 0 test "$(apuntes | tr -cd '\0' | wc -c)" -eq 2
+ver_chuleta XARGS > "$TMPDIR/chuleta"
+prueba "chuleta: filtra por palabra" 0 test "$(grep -c 'Idea clave' "$TMPDIR/chuleta")" = 1
+calcular_logros
+prueba "logros: solo el primero" 0 test "${CUMPLIDOS[*]}" = '1 0 0 0 0 0 0 0 0 0'
+prueba "logros: se anuncian" 0 test "$(anunciar_logros | grep -c desbloqueado)" = 1
+prueba "logros: solo una vez" 0 test "$(anunciar_logros | grep -c desbloqueado)" = 0
+for ((i = 1; i <= TOTAL_MISIONES; i++)); do guardar "mision.$i" 100; done
+for ((i = 1; i <= TOTAL_TALLER; i++)); do guardar "taller.$i" 100; done
+for ((i = 0; i < 20; i++)); do guardar "repaso.$i.caja" 3; done
+guardar quiz 100; guardar contrarreloj 700; guardar aventura 1; guardar racha.max 7
+calcular_logros
+prueba "logros: todos" 0 test "${CUMPLIDOS[*]}" = '1 1 1 1 1 1 1 1 1 1'
+prueba "logros: uno por condición" 0 test "${#LOGROS[@]}" = "${#CUMPLIDOS[@]}"
+prueba "diario: abandonar no cuenta" 1 jugar_diario < <(echo q)
+prueba "diario: no se marca" 0 test "$(leer_punto diario.ultimo)" = 0
+
 # --- Puntuación y programa principal ---
 rm -rf "$GB_DATOS"
 guardar_max quiz 50; guardar_max mision.1 80; guardar_max quiz 30
@@ -194,6 +232,8 @@ echo 'aventura $(touch /tmp/no)' >> "$GB_DATOS/puntos"
 prueba "ignora valores corruptos" 0 test "$(leer_punto aventura)" = 0
 prueba "--help" 0 bash "$GB_RAIZ/gamebash.sh" --help
 prueba "juego desconocido" 2 bash "$GB_RAIZ/gamebash.sh" ajedrez
+prueba "chuleta" 0 bash "$GB_RAIZ/gamebash.sh" chuleta
+prueba "taller inexistente" 2 bash "$GB_RAIZ/gamebash.sh" --permitir-root taller 9
 prueba "puntos" 0 bash "$GB_RAIZ/gamebash.sh" puntos
 prueba "misión inexistente" 2 bash "$GB_RAIZ/gamebash.sh" --permitir-root misiones 99
 if (( EUID == 0 )); then prueba "rechaza root" 1 bash "$GB_RAIZ/gamebash.sh" aventura; fi

@@ -77,7 +77,7 @@ jugar_contrarreloj() {
   echo "$RETOS_POR_PARTIDA retos de $SEGUNDOS_POR_RETO segundos. Puedes reintentar hasta que acabe el tiempo."
   echo "Todo lo que escribas se ejecuta: también puedes mirar los archivos con head o cat."
   echo "Escribe q para salir."
-  read -r -p 'Pulsa Enter para empezar... ' || { echo; terminar_partida; return 0; }
+  read -r -p 'Pulsa Enter para empezar... ' || { echo; terminar_partida; return 1; }
 
   for i in "${indices[@]}"; do
     n=$((n + 1))
@@ -91,10 +91,10 @@ jugar_contrarreloj() {
       if ! read -e -r -t "$resta" -p "[${resta}s] \$ " cmd; then
         echo
         # Sin tiempo agotado, es fin de entrada (Ctrl+D): salir.
-        if (( SECONDS < limite )); then terminar_partida; return 0; fi
+        if (( SECONDS < limite )); then terminar_partida; return 1; fi
         break
       fi
-      if [[ $cmd == q ]]; then aviso "Contrarreloj abandonado."; terminar_partida; return 0; fi
+      if [[ $cmd == q ]]; then aviso "Contrarreloj abandonado."; terminar_partida; return 1; fi
       if [[ -z ${cmd//[[:space:]]/} ]]; then continue; fi
       resta=$((limite - SECONDS))
       if (( resta <= 0 )); then break; fi
@@ -116,8 +116,10 @@ jugar_contrarreloj() {
     printf '  Una solución: %s\n' "${RETOS[i * 2 + 1]}"
   done
   terminar_partida
-  titulo "Resultado: $puntos/800"
-  if (( puntos > $(leer_punto contrarreloj) )); then bien "¡Nuevo récord!"; fi
-  guardar_max contrarreloj "$puntos"
+  titulo "Resultado: $puntos/$((RETOS_POR_PARTIDA * 100))"
+  if [[ -z ${SIN_RECORD:-} ]]; then
+    if (( puntos > $(leer_punto contrarreloj) )); then bien "¡Nuevo récord!"; fi
+    guardar_max contrarreloj "$puntos"
+  fi
   if (( puntos > 0 )); then anotar_racha; fi
 }
