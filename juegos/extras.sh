@@ -12,7 +12,7 @@ jugar_diario() {
   jugar_contrarreloj || return 1
   guardar diario.ultimo "$(hoy)"
   anotar_racha
-  bien "¡Sesión completada! Racha: $(leer_racha) día(s). Vuelve mañana."
+  bien "¡Sesión completada! Racha: $(dias "$(leer_racha)"). Vuelve mañana."
 }
 
 # --- Chuleta: solo contiene lo que ya has resuelto ---
@@ -29,6 +29,14 @@ apuntes() {
   for ((n = 1; n <= TOTAL_TALLER; n++)); do
     if (( $(leer_punto "taller.$n") == 0 )); then continue; fi
     printf '%s\0' "$(mostrar_apunte "Taller: ${T_NOMBRES[n]}" "${T_SOLUCIONES[n]}" "${T_LECCIONES[n]}")"
+  done
+  for ((n = 1; n <= TOTAL_PERMISOS; n++)); do
+    if (( $(leer_punto "permisos.$n") == 0 )); then continue; fi
+    printf '%s\0' "$(apunte_archivo "${P_ARCHIVOS[n]}" Permisos)"
+  done
+  for ((n = 1; n <= TOTAL_GIT; n++)); do
+    if (( $(leer_punto "git.$n") == 0 )); then continue; fi
+    printf '%s\0' "$(apunte_archivo "${G_ARCHIVOS[n]}" Git)"
   done
 }
 
@@ -59,35 +67,44 @@ LOGROS=(
   'Constancia|7 días de racha'
   'Buenos cimientos|completa los primeros pasos'
   'Conectado|completa las 6 misiones de red'
-  'Notable|70 o más en el examen')
+  'Notable|70 o más en el examen'
+  'Guardián|completa los permisos especiales'
+  'Viajero del tiempo|completa las misiones de Git'
+  'Farero|termina la segunda aventura'
+  'Cara a cara|juega un duelo'
+  'Autor|crea y prueba una misión propia')
 
 # Deja en CUMPLIDOS un 1 o un 0 por cada logro, en el mismo orden.
 calcular_logros() {
-  local n p hechas=0 perfectas=0 arreglos=0 firmes=0 pasos=0 red=0
+  local n hechas=0 perfectas=0 arreglos pasos permisos git firmes=0 red=0
   for ((n = 1; n <= TOTAL_MISIONES; n++)); do
-    p=$(leer_punto "mision.$n")
-    hechas=$((hechas + (p > 0))) perfectas=$((perfectas + (p == 100)))
-    red=$((red + (n >= 23 && n <= 28 && p > 0)))
+    punto "mision.$n"
+    hechas=$((hechas + (REPLY > 0))) perfectas=$((perfectas + (REPLY == 100)))
+    red=$((red + (n >= 23 && n <= 28 && REPLY > 0)))
   done
-  for ((n = 1; n <= TOTAL_TALLER; n++)); do arreglos=$((arreglos + ($(leer_punto "taller.$n") > 0))); done
-  for ((n = 1; n <= TOTAL_INICIO; n++)); do pasos=$((pasos + ($(leer_punto "inicio.$n") > 0))); done
-  for ((n = 0; n < ${#PREGUNTAS[@]} / 6; n++)); do firmes=$((firmes + ($(leer_punto "repaso.$n.caja") >= 3))); done
+  for ((n = 0; n < ${#PREGUNTAS[@]} / 6; n++)); do punto "repaso.$n.caja"; firmes=$((firmes + (REPLY >= 3))); done
+  contar_hechos taller "$TOTAL_TALLER"; arreglos=$HECHOS
+  contar_hechos inicio "$TOTAL_INICIO"; pasos=$HECHOS
+  contar_hechos permisos "$TOTAL_PERMISOS"; permisos=$HECHOS
+  contar_hechos git "$TOTAL_GIT"; git=$HECHOS
   CUMPLIDOS=($((hechas > 0)) $((hechas * 2 >= TOTAL_MISIONES)) $((hechas == TOTAL_MISIONES))
     $((perfectas >= 10)) $((arreglos == TOTAL_TALLER)) $((firmes >= 20))
     $(($(leer_punto quiz) == 100)) $(($(leer_punto contrarreloj) >= 700))
     $(($(leer_punto aventura) > 0)) $(($(leer_punto racha.max) >= 7))
-    $((pasos == TOTAL_INICIO)) $((red == 6)) $(($(leer_punto examen) >= 70)))
+    $((pasos == TOTAL_INICIO)) $((red == 6)) $(($(leer_punto examen) >= 70))
+    $((permisos == TOTAL_PERMISOS)) $((git == TOTAL_GIT)) $(($(leer_punto aventura2) > 0))
+    $(($(leer_punto duelo) > 0)) $(($(leer_punto autor) > 0)))
 }
 
 ver_logros() {
   local i
   calcular_logros
-  printf '\n%sLogros%s\n' "$NEGRITA" "$FIN"
+  seccion LOGROS
   for i in "${!LOGROS[@]}"; do
     if ((CUMPLIDOS[i])); then
-      printf '%s  ★ %s%s: %s\n' "$AMARILLO" "${LOGROS[i]%%|*}" "$FIN" "${LOGROS[i]#*|}"
+      opcion '★' "$AMARILLO${LOGROS[i]%%|*}$FIN" "${LOGROS[i]#*|}"
     else
-      printf '  ☆ %s: %s\n' "${LOGROS[i]%%|*}" "${LOGROS[i]#*|}"
+      opcion '☆' "$GRIS${LOGROS[i]%%|*}$FIN" "$GRIS${LOGROS[i]#*|}$FIN"
     fi
   done
 }

@@ -1,8 +1,10 @@
 # shellcheck shell=bash
-# Aventura: El servidor fantasma. Diez capítulos; el avance se guarda.
+# Motor de las aventuras y la primera: El servidor fantasma. El avance se guarda.
 # Las claves cambian en cada partida y se guardan en $GB_ESTADO/clave.N
 
+AVENTURA=aventura # nombre con el que se guarda el avance
 TOTAL_CAPITULOS=10
+DESPEDIDA='El canal enmudece. El servidor vuelve a ser solo un servidor. Por ahora.'
 CAPITULOS=(''
   'La intrusión' 'El rastro oculto' 'El mensaje cifrado' 'La puerta trasera' 'El fantasma'
   'La cuenta de más' 'La hora del regreso' 'El cambio invisible' 'La foto que no era' 'La última transmisión')
@@ -52,6 +54,11 @@ trozos numerados de un mensaje. Únelos en orden NUMÉRICO (parte_2 va antes que
 parte_10) y descifra el resultado, que está en ROT13 (la a es n, la b es o...).
 
 Clave: la última palabra del mensaje.')
+
+# Los comandos que se explican en cada capítulo, en el orden en que se usan.
+COMANDOS_CAP=(''
+  'grep | sort | uniq' 'ls; grep' 'cat | base64' 'ls; find' 'ps | grep; pkill'
+  'cat; awk' 'cat; grep' 'sort; diff' 'file; gzip; tar' 'ls | sort | xargs cat | tr')
 
 PISTAS_CAP_A=(''
   'Compara las IP de las líneas "Failed" con las de las líneas "Accepted".'
@@ -196,18 +203,40 @@ despertar_fantasma() {
   lanzar "$GB_TMP/bin/fantasma.sh" "--canal=$(leer_estado clave.5)"
 }
 
+# Lo propio de cada aventura (aventura2.sh lo redefine). $1 es el capítulo.
+normalizar_clave() { case $1 in 4 | 7) echo "${2##*/}" ;; *) echo "$2" ;; esac; }
+al_empezar() { if (($1 == 5)); then despertar_fantasma; fi; }
+al_mostrar() { :; }
+comprobar_extra() {
+  if (($1 == 5)) && vivo "$(leer_estado procesos)"; then
+    mal "El canal es correcto, pero el fantasma sigue vivo."
+    return 1
+  fi
+}
+al_fallar() {
+  # Si lo mató sin anotar el canal, se podría quedar atascado.
+  if (($1 == 5)) && ! vivo "$(leer_estado procesos)"; then
+    despertar_fantasma
+    aviso "El fantasma ha resucitado. Anota su canal antes de terminarlo."
+  fi
+}
+
 accion_mision() {
   local c i
   c=$(leer_estado capitulo)
-  titulo "Capítulo $c: ${CAPITULOS[c]}"
+  al_mostrar
+  titulo "Capítulo $c de $TOTAL_CAPITULOS · ${CAPITULOS[c]}"
   printf '%s\n\n' "${HISTORIA[c]}"
   if (( c > 1 )); then
     printf 'Notas del caso:'
     for ((i = 1; i < c; i++)); do printf ' [%d] %s' "$i" "$(leer_estado "clave.$i")"; done
     printf '\n\n'
   fi
-  aviso "Órdenes: mision · pista · resolver <clave> · abandonar"
+  accion_comandos
+  aviso "Órdenes: mision · comandos · pista · resolver <clave> · abandonar"
 }
+
+accion_comandos() { explicar_comandos "${COMANDOS_CAP[$(leer_estado capitulo)]}"; }
 
 accion_pista() {
   local c
@@ -217,32 +246,23 @@ accion_pista() {
 }
 
 guardar_avance() {
-  guardar aventura.capitulo "$(leer_estado capitulo)"
-  guardar aventura.puntos "$(leer_estado puntos)"
-  guardar aventura.pistas "$(leer_estado pistas)"
+  guardar "$AVENTURA.capitulo" "$(leer_estado capitulo)"
+  guardar "$AVENTURA.puntos" "$(leer_estado puntos)"
+  guardar "$AVENTURA.pistas" "$(leer_estado pistas)"
 }
 
 accion_resolver() {
-  local c clave pid p
+  local c clave p
   c=$(leer_estado capitulo)
   clave=${1:-}
   if [[ -z $clave ]]; then aviso "Uso: resolver <clave>"; return 1; fi
-  if (( c == 4 || c == 7 )); then clave=${clave##*/}; fi
-  if (( c == 5 )); then pid=$(< "$GB_ESTADO/procesos"); fi
-
+  clave=$(normalizar_clave "$c" "$clave")
   if [[ ${clave,,} != "$(leer_estado "clave.$c")" ]]; then
     mal "Esa no es la clave."
-    # Si lo mató sin anotar el canal, se podría quedar atascado.
-    if (( c == 5 )) && ! vivo "$pid"; then
-      despertar_fantasma
-      aviso "El fantasma ha resucitado. Anota su canal antes de terminarlo."
-    fi
+    al_fallar "$c"
     return 1
   fi
-  if (( c == 5 )) && vivo "$pid"; then
-    mal "El canal es correcto, pero el fantasma sigue vivo."
-    return 1
-  fi
+  comprobar_extra "$c" || return 1
 
   p=$(puntos_con_pistas)
   echo $(($(leer_estado puntos) + p)) > "$GB_ESTADO/puntos"
@@ -254,13 +274,13 @@ accion_resolver() {
   fi
   echo $((c + 1)) > "$GB_ESTADO/capitulo"
   guardar_avance
-  if (( c + 1 == 5 )); then despertar_fantasma; fi
+  al_empezar $((c + 1))
   accion_mision
 }
 
 jugar_aventura() {
   local p c op
-  c=$(leer_punto aventura.capitulo)
+  c=$(leer_punto "$AVENTURA.capitulo")
   if (( c > 1 && c <= TOTAL_CAPITULOS )); then
     read -r -p "¿Continuar en el capítulo $c? [S/n]: " op || { echo; return 0; }
     if [[ ${op,,} == n* ]]; then c=0; fi
@@ -268,22 +288,22 @@ jugar_aventura() {
     c=0
   fi
   crear_partida
-  (cd "$GB_DIR" && preparar_aventura) || return 1
+  (cd "$GB_DIR" && preparar_aventura) || { terminar_partida; return 1; }
   if (( c > 1 )); then
     # El escenario es nuevo; las claves anteriores salen en "Notas del caso".
     echo "$c" > "$GB_ESTADO/capitulo"
-    leer_punto aventura.puntos > "$GB_ESTADO/puntos"
-    leer_punto aventura.pistas > "$GB_ESTADO/pistas"
-    if (( c == 5 )); then despertar_fantasma; fi
+    leer_punto "$AVENTURA.puntos" > "$GB_ESTADO/puntos"
+    leer_punto "$AVENTURA.pistas" > "$GB_ESTADO/pistas"
+    al_empezar "$c"
   fi
-  abrir_shell aventura
+  abrir_shell "$AVENTURA"
   p=$(leer_estado resultado)
   terminar_partida
   (( p > 0 )) || { aviso "La investigación queda abierta. Tu avance se guarda al resolver cada capítulo."; return 1; }
-  guardar aventura.capitulo 0
-  titulo "Caso cerrado: $p/1000"
-  echo "El canal enmudece. El servidor vuelve a ser solo un servidor. Por ahora."
-  if (( p > $(leer_punto aventura) )); then bien "¡Nuevo récord!"; fi
-  guardar_max aventura "$p"
+  guardar "$AVENTURA.capitulo" 0
+  titulo "Caso cerrado: $p/$((TOTAL_CAPITULOS * 100))"
+  echo "$DESPEDIDA"
+  if (( p > $(leer_punto "$AVENTURA") )); then bien "¡Nuevo récord!"; fi
+  guardar_max "$AVENTURA" "$p"
   anotar_racha
 }

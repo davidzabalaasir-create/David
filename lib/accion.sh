@@ -15,4 +15,5 @@ if [[ -n ${GB_LIMITE:-} ]]; then
   fi
   aviso "Examen: quedan $((resta / 60)) min $((resta % 60)) s."
 fi
+if [[ $accion == comandos && -n ${GB_EXAMEN:-} ]]; then aviso "En el examen no hay lista de comandos."; exit 0; fi
 "accion_$accion" "$@"

@@ -65,8 +65,54 @@ ejecutar_reto() {
 
 salida_normal() { awk '{$1 = $1; print}' "$GB_ESTADO/salida" | tr -d '\0'; }
 
+# jugar_reto ÍNDICE ENCABEZADO: deja en GANADO los puntos (0 si no lo resuelve).
+# Devuelve 1 si el jugador abandona.
+jugar_reto() {
+  local cmd esperado limite resta
+  GANADO=0
+  ejecutar_reto "${RETOS[$1 * 2 + 1]}" 5
+  esperado=$(salida_normal)
+  printf '\n%s%s %s%s\n' "$NEGRITA" "$2" "${RETOS[$1 * 2]}" "$FIN"
+  limite=$((SECONDS + SEGUNDOS_POR_RETO))
+  while resta=$((limite - SECONDS)); ((resta > 0)); do
+    cmd=''
+    if ! read -e -r -t "$resta" -p "[${resta}s] \$ " cmd; then
+      echo
+      # Sin tiempo agotado, es fin de entrada (Ctrl+D): salir.
+      if ((SECONDS < limite)); then return 1; fi
+      break
+    fi
+    if [[ $cmd == q ]]; then return 1; fi
+    if [[ -z ${cmd//[[:space:]]/} ]]; then continue; fi
+    resta=$((limite - SECONDS))
+    if ((resta <= 0)); then break; fi
+    ejecutar_reto "$cmd" $((resta < 5 ? resta : 5))
+    if [[ $(salida_normal) == "$esperado" ]]; then
+      resta=$((limite - SECONDS))
+      GANADO=$((50 + 50 * (resta > 0 ? resta : 0) / SEGUNDOS_POR_RETO))
+      bien "¡Correcto! +$GANADO"
+      return 0
+    fi
+    head -n 10 "$GB_ESTADO/salida"
+    head -n 3 "$GB_ESTADO/error"
+    mal "Esa no es la salida pedida."
+  done
+  mal "Tiempo agotado."
+}
+
+# comandos_de_retos ÍNDICE...: explica los comandos que van a hacer falta, ordenados
+# alfabéticamente para no dar pistas de cuál toca en cada reto.
+comandos_de_retos() {
+  local i lista=()
+  for i in "$@"; do
+    extraer_comandos "${RETOS[i * 2 + 1]}"
+    lista+=("${COMANDOS_VISTOS[@]}")
+  done
+  explicar_comandos "$(printf '%s\n' "${lista[@]}" | grep '^[a-z]' | LC_ALL=C sort -u)"
+}
+
 jugar_contrarreloj() {
-  local total=$((${#RETOS[@]} / 2)) indices=() i n=0 cmd esperado limite resta gana puntos=0
+  local total=$((${#RETOS[@]} / 2)) indices=() i n=0 puntos=0
   RETOS_FALLADOS=()
   for ((i = 0; i < total; i++)); do indices+=("$i"); done
   barajar "${indices[@]}"
@@ -78,43 +124,15 @@ jugar_contrarreloj() {
   echo "$RETOS_POR_PARTIDA retos de $SEGUNDOS_POR_RETO segundos. Puedes reintentar hasta que acabe el tiempo."
   echo "Todo lo que escribas se ejecuta: también puedes mirar los archivos con head o cat."
   echo "Escribe q para salir."
+  echo
+  comandos_de_retos "${indices[@]}"
   read -r -p 'Pulsa Enter para empezar... ' || { echo; terminar_partida; return 1; }
 
   for i in "${indices[@]}"; do
     n=$((n + 1))
-    ejecutar_reto "${RETOS[i * 2 + 1]}" 5
-    esperado=$(salida_normal)
-    printf '\n%s%d/%d. %s%s\n' "$NEGRITA" "$n" "$RETOS_POR_PARTIDA" "${RETOS[i * 2]}" "$FIN"
-    limite=$((SECONDS + SEGUNDOS_POR_RETO))
-    gana=0
-    while resta=$((limite - SECONDS)); (( resta > 0 )); do
-      cmd=''
-      if ! read -e -r -t "$resta" -p "[${resta}s] \$ " cmd; then
-        echo
-        # Sin tiempo agotado, es fin de entrada (Ctrl+D): salir.
-        if (( SECONDS < limite )); then terminar_partida; return 1; fi
-        break
-      fi
-      if [[ $cmd == q ]]; then aviso "Contrarreloj abandonado."; terminar_partida; return 1; fi
-      if [[ -z ${cmd//[[:space:]]/} ]]; then continue; fi
-      resta=$((limite - SECONDS))
-      if (( resta <= 0 )); then break; fi
-      ejecutar_reto "$cmd" $((resta < 5 ? resta : 5))
-      if [[ $(salida_normal) == "$esperado" ]]; then gana=1; break; fi
-      head -n 10 "$GB_ESTADO/salida"
-      head -n 3 "$GB_ESTADO/error"
-      mal "Esa no es la salida pedida."
-    done
-    if (( gana )); then
-      resta=$((limite - SECONDS))
-      if (( resta < 0 )); then resta=0; fi
-      gana=$((50 + 50 * resta / SEGUNDOS_POR_RETO))
-      puntos=$((puntos + gana))
-      bien "¡Correcto! +$gana"
-    else
-      mal "Tiempo agotado."
-      RETOS_FALLADOS+=("$i")
-    fi
+    jugar_reto "$i" "$n/$RETOS_POR_PARTIDA." || { aviso "Contrarreloj abandonado."; terminar_partida; return 1; }
+    puntos=$((puntos + GANADO))
+    if ((GANADO == 0)); then RETOS_FALLADOS+=("$i"); fi
     printf '  Una solución: %s\n' "${RETOS[i * 2 + 1]}"
   done
   terminar_partida

@@ -94,6 +94,16 @@ PREGUNTAS=(
 '¿Qué hace truncate -s 0 app.log?' 'Vacía el archivo sin borrarlo' 'Borra el archivo' 'Corta la primera línea' 'Muestra su tamaño' 'Conserva el inodo, así que un proceso que lo tenga abierto puede seguir usándolo.'
 '¿Dónde se guardan los hashes de las contraseñas en Linux?' '/etc/shadow' '/etc/passwd' '/etc/group' '/etc/login.defs' '/etc/passwd lo puede leer cualquiera, por eso los hashes están aparte.'
 '¿Qué hace "usermod -aG docker ana"?' 'Añade a ana al grupo docker y conserva los demás' 'Deja a ana solo en el grupo docker' 'Crea el grupo docker' 'Cambia el dueño de docker a ana' 'Sin la -a, ana perdería el resto de sus grupos secundarios.'
+'¿Qué valor octal tiene -rwsr-xr-x?' '4755' '2755' '1755' '7755' 'El SUID es un 4 delante. La s sustituye a la x del dueño.'
+'¿Qué indica la S mayúscula en -rwSr--r--?' 'Hay SUID, pero al dueño le falta la x' 'Hay SUID y sticky bit a la vez' 'El archivo es del sistema' 'El SUID afecta también al grupo' 'Con s minúscula hay SUID y x. La misma regla vale para la T del sticky bit.'
+'¿Con qué permisos se ejecuta un programa con SUID?' 'Con los del dueño del archivo' 'Con los de quien lo ejecuta' 'Siempre con los de root' 'Con los del grupo del archivo' 'Solo es root si el dueño es root, como en passwd.'
+'¿Qué busca find / -type f -perm -4000?' 'Archivos con el bit SUID' 'Archivos con permisos 4000 exactos' 'Archivos con el sticky bit' 'Archivos de más de 4000 bytes' 'El guion significa "al menos estos bits". Sin guion, los permisos deben ser exactos.'
+'En find, ¿qué diferencia hay entre -perm /6000 y -perm -6000?' '/ pide alguno de los bits; -, todos' '/ pide todos los bits; -, alguno' '/ busca carpetas; -, archivos' 'Ninguna' '/6000 encuentra SUID o SGID; -6000, solo los que tienen los dos.'
+'¿Cómo activas el sticky bit en una carpeta sin cambiar el resto?' 'chmod +t carpeta' 'chmod +s carpeta' 'chmod 1000 carpeta' 'chmod u+t,g+s carpeta' 'chmod 1000 también lo activa, pero quita todos los demás permisos.'
+'¿Qué ocurre en Linux con el SUID de un script de Bash?' 'El núcleo lo ignora' 'Se ejecuta como root' 'Se ejecuta como el dueño del script' 'Da error al ejecutarlo' 'Solo funciona en binarios, por seguridad. Para scripts se usa sudo.'
+'Un archivo tiene permisos 4755 y ejecutas chmod 755 sobre él. ¿Qué pasa con el SUID?' 'Se quita' 'Se conserva' 'chmod da error' 'Se convierte en SGID' 'En archivos, el modo numérico lo sustituye todo. En carpetas, GNU chmod conserva SUID y SGID.'
+'Con umask 077, ¿qué permisos tiene una carpeta nueva?' '700' '600' '077' '755' 'Las carpetas parten de 777 y los archivos de 666; umask quita sus bits.'
+'¿Cómo quitas el SGID de una carpeta?' 'chmod g-s carpeta' 'chmod 755 carpeta' 'chmod -t carpeta' 'chmod o-s carpeta' 'En carpetas, GNU chmod 755 lo conserva: hay que quitarlo con g-s (o con 00755).'
 )
 PREGUNTAS_POR_PARTIDA=10
 
@@ -136,6 +146,7 @@ preguntar() { # PREGUNTA ETIQUETA
     mal "Era: ${PREGUNTAS[b + 1]}"
   fi
   printf '  %s\n' "${PREGUNTAS[b + 5]}"
+  explicar_mencionados "${PREGUNTAS[b]} ${PREGUNTAS[b + 1]}"
 }
 
 jugar_quiz() {
