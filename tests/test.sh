@@ -122,7 +122,14 @@ crear_partida
 ESPERADO=(3 'ana luis nginx eva' 1155 '10:03 ERROR disco db1 10:04 INFO login web1 10:05 ERROR red web2'
   'alquiler 700 comida 310 luz 80 internet 40 agua 25' 'azul negro rojo verde' rojo 3
   'ROJO AZUL VERDE ROJO NEGRO AZUL ROJO' 'web1 web2 db1 web1 web2 db1 web3 web1' 'ana eva'
-  '10:01 INFO inicio web1 10:03 ERROR disco db1 10:04 INFO login web1 10:05 ERROR red web2 10:07 ERROR memoria web3 10:08 INFO fin web1')
+  '10:01 INFO inicio web1 10:03 ERROR disco db1 10:04 INFO login web1 10:05 ERROR red web2 10:07 ERROR memoria web3 10:08 INFO fin web1'
+  15 'ana@uno.com luis.gil@dos.org eva@tres.net' 20
+  'raton,norte,12 cable,sur,30 raton,sur,8 teclado,norte,5 cable,norte,10'
+  '10:08 INFO fin web1 10:07 ERROR memoria web3 10:06 DEBUG cache db1 10:05 ERROR red web2 10:04 INFO login web1 10:03 ERROR disco db1 10:02 DEBUG carga web2 10:01 INFO inicio web1'
+  '3:10:03 ERROR disco db1 5:10:05 ERROR red web2 7:10:07 ERROR memoria web3' 'luis eva'
+  '10:01 INFO inicio srv1 10:02 DEBUG carga srv2 10:03 ERROR disco db1 10:04 INFO login srv1 10:05 ERROR red srv2 10:06 DEBUG cache db1 10:07 ERROR memoria srv3 10:08 INFO fin srv1'
+  'rojo,azul,verde,rojo,negro,azul,rojo' 4 alquiler '10:07 ERROR memoria web3')
+prueba "contrarreloj: 24 retos con su salida esperada" 0 test "${#RETOS[@]} ${#ESPERADO[@]}" = '48 24'
 for ((i = 0; i < ${#RETOS[@]} / 2; i++)); do
   ejecutar_reto "${RETOS[i * 2 + 1]}" 5
   prueba "reto $i" 0 test "$(salida_normal | paste -sd' ' -)" = "${ESPERADO[i]}"
