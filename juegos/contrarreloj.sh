@@ -15,6 +15,18 @@ RETOS=(
 'Muestra el último campo de cada línea de app.log.' "awk '{print \$NF}' app.log"
 'Muestra los usuarios de usuarios.txt cuyo shell es /bin/bash (solo el nombre).' "awk -F: '\$NF == \"/bin/bash\" {print \$1}' usuarios.txt"
 'Muestra app.log sin las líneas DEBUG.' 'grep -v DEBUG app.log'
+'Cuenta las palabras de notas.txt (solo el número).' 'wc -w < notas.txt'
+'Extrae los correos electrónicos de notas.txt, uno por línea.' "grep -oE '[[:alnum:]._-]+@[[:alnum:].-]+' notas.txt"
+'Suma las unidades (3.ª columna) vendidas del producto raton en ventas.csv.' "awk -F, '\$1 == \"raton\" {s += \$3} END {print s}' ventas.csv"
+'Muestra ventas.csv sin la cabecera (la primera línea).' 'tail -n +2 ventas.csv'
+'Muestra app.log al revés: de la última línea a la primera.' 'tac app.log'
+'Muestra las líneas ERROR de app.log con su número delante (número:línea).' 'grep -n ERROR app.log'
+'Muestra los usuarios de usuarios.txt con UID (3.er campo) mayor que 1001 (solo el nombre).' "awk -F: '\$3 > 1001 {print \$1}' usuarios.txt"
+'Muestra app.log cambiando "web" por "srv".' "sed 's/web/srv/g' app.log"
+'Muestra los colores de colores.txt en una sola línea, separados por comas.' 'paste -sd, colores.txt'
+'Cuenta cuántos colores distintos hay en colores.txt (solo el número).' 'sort -u colores.txt | wc -l'
+'Muestra el nombre del gasto más alto de gastos.txt (solo el nombre).' "sort -k2,2nr gastos.txt | awk 'NR == 1 {print \$1}'"
+'Muestra solo la última línea ERROR de app.log.' 'grep ERROR app.log | tail -n 1'
 )
 RETOS_POR_PARTIDA=8
 SEGUNDOS_POR_RETO=45
@@ -27,6 +39,10 @@ preparar_contrarreloj() {
     'nginx:x:33:/var/www:/usr/sbin/nologin' 'eva:x:1003:/home/eva:/bin/bash' > usuarios.txt
   printf '%s\n' 'luz 80' 'comida 310' 'agua 25' 'internet 40' 'alquiler 700' > gastos.txt
   printf '%s\n' rojo azul verde rojo negro azul rojo > colores.txt
+  printf '%s\n' 'escribe a ana@uno.com para dudas' 'copia a luis.gil@dos.org y eva@tres.net hoy' \
+    'no hay arroba aqui' > notas.txt
+  printf '%s\n' 'producto,region,unidades' 'raton,norte,12' 'cable,sur,30' 'raton,sur,8' \
+    'teclado,norte,5' 'cable,norte,10' > ventas.csv
   mkdir -p etc/nginx/sitios etc/ssh
   touch etc/red.conf etc/nginx/nginx.conf etc/nginx/sitios/web.conf etc/ssh/clave.pub etc/hosts
 }
