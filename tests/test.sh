@@ -154,8 +154,13 @@ PISTA_REAL=(''
   'grep -rhF "origen=$(cat "$GB_ESTADO/clave.1") " sistema/ | sed "s/.*alias=//"'
   'base64 -d sistema/var/mensaje.b64 | base64 -d | sed -n "s/.*secreta es: //p"'
   'find sistema/opt -type f -perm -u=x -perm -o=w'
-  'ps -ww -o args= -p "$(cat "$GB_ESTADO/procesos")" | sed "s/.*--canal=//"')
-for c in 1 2 3 4 5; do
+  'ps -ww -o args= -p "$(cat "$GB_ESTADO/procesos")" | sed "s/.*--canal=//"'
+  "awk -F: '\$3 == 0 && \$1 != \"root\" {print \$1}' sistema/etc/passwd"
+  "grep -rhE '^7 3 \* \* \* ' sistema/etc/cron.d | sed 's/.* //'"
+  'diff <(sort sistema/etc/original.conf) <(sort sistema/etc/actual.conf) | sed -n "s/^> .* = //p"'
+  'for f in sistema/var/fotos/*; do gzip -t "$f" 2>/dev/null && tar -xzOf "$f"; done | sed -n "s/^Palabra: //p"'
+  "ls sistema/var/partes/* | sort -V | xargs cat | tr 'a-z' 'n-za-m' | awk '{print \$NF}'")
+for ((c = 1; c <= TOTAL_CAPITULOS; c++)); do
   prueba "capítulo $c: clave falsa" 1 accion resolver nada
   clave=$(en_juego "${PISTA_REAL[c]}")
   if (( c == 5 )); then
@@ -165,12 +170,13 @@ for c in 1 2 3 4 5; do
     pid=$(< "$GB_ESTADO/procesos")
     prueba "capítulo 5: el fantasma resucita" 0 vivo "$pid"
     kill "$pid"; sleep 0.3
-    prueba "capítulo 5: resuelto" 10 accion resolver "$clave"
+    prueba "capítulo 5: resuelto" 0 accion resolver "$clave"
+    prueba "aventura: guarda el avance" 0 test "$(leer_punto aventura.capitulo) $(leer_punto aventura.puntos)" = '6 500'
   else
-    prueba "capítulo $c: resuelto" 0 accion resolver "$clave"
+    prueba "capítulo $c: resuelto" $((c == TOTAL_CAPITULOS ? 10 : 0)) accion resolver "$clave"
   fi
 done
-prueba "aventura: 500 puntos" 0 test "$(leer_estado resultado)" = 500
+prueba "aventura: 1000 puntos" 0 test "$(leer_estado resultado)" = 1000
 
 # --- Puntuación y programa principal ---
 rm -rf "$GB_DATOS"

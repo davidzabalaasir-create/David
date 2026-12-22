@@ -30,7 +30,7 @@ Uso: ./gamebash.sh [--permitir-root] [juego]
   misiones [N]   Retos en un Bash real (N: del 1 al $TOTAL_MISIONES)
   quiz           10 preguntas de opción múltiple
   contrarreloj   Escribe el comando antes de que acabe el tiempo
-  aventura       El servidor fantasma, una investigación en 5 capítulos
+  aventura       El servidor fantasma, una investigación en 10 capítulos
   puntos         Tu rango, racha y récords
   --help         Esta ayuda
 
@@ -38,7 +38,7 @@ Sin juego, abre el menú.
 FIN_AYUDA
 }
 
-RANGOS=('0 Aprendiz' '300 Explorador' '800 Operador' '1500 Administrador' '2200 Gurú' '2800 Leyenda')
+RANGOS=('0 Aprendiz' '300 Explorador' '800 Operador' '1500 Administrador' '2200 Gurú' '3000 Leyenda')
 
 puntos_misiones() {
   local n total=0
@@ -67,7 +67,7 @@ ver_puntos() {
   printf '\nMisiones:      %d/%d completadas, %d/%d puntos\n' "$hechas" "$TOTAL_MISIONES" "$(puntos_misiones)" $((TOTAL_MISIONES * 100))
   printf 'Quiz:          %d/100 · %d para repasar hoy, %d nuevas\n' "$(leer_punto quiz)" "${#PENDIENTES[@]}" "${#NUEVAS[@]}"
   printf 'Contrarreloj:  %d/800\n' "$(leer_punto contrarreloj)"
-  printf 'Aventura:      %d/500\n' "$(leer_punto aventura)"
+  printf 'Aventura:      %d/1000\n' "$(leer_punto aventura)"
 }
 
 # Deja en SIGUIENTE lo más útil ahora: repasar, avanzar o jugar algo nuevo.
