@@ -13,9 +13,12 @@ Mini juegos para aprender Linux en una terminal de verdad: desde cero hasta nive
 | **Aprender** | Primeros pasos | `inicio [N]` | 10 niveles guiados para empezar desde cero |
 | | Misiones | `misiones [N]` | 28 retos: grep, awk, sed, find, procesos, tar, scripts, redes y API... |
 | | Permisos especiales | `permisos [N]` | 8 misiones de SUID, SGID, sticky bit y umask |
+| | Administrar sistemas | `sistemas [N]` | 8 misiones: cuentas, cron, systemd, registros, sudo, logrotate y discos |
 | | Git | `git [N]` | 8 misiones: ramas, conflictos, reflog, revert, bisect, stash... |
+| | Docker | `docker [N]` | 8 misiones: contenedores, imágenes, volúmenes, redes y seguridad |
 | | Taller | `taller [N]` | 8 scripts con errores clásicos que tienes que arreglar |
-| **Jugar** | Quiz | `quiz` | 10 preguntas de un banco de 100, con repaso espaciado |
+| **Jugar** | Modo historia | `historia` | Una campaña de 8 capítulos que une todos los juegos y se va desbloqueando |
+| | Quiz | `quiz` | 10 preguntas de un banco de 100, con repaso espaciado |
 | | Contrarreloj | `contrarreloj` | 8 retos de una línea de un banco de 24, 45 segundos cada uno |
 | | El servidor fantasma | `aventura 1` | 10 capítulos de investigación, con guardado |
 | | El faro apagado | `aventura 2` | 6 capítulos de redes y scripts, con guardado |
@@ -23,6 +26,7 @@ Mini juegos para aprender Linux en una terminal de verdad: desde cero hasta nive
 | **Progreso** | Sesión diaria | `diario` | 5 preguntas y 3 retos, para jugar un rato cada día |
 | | Examen | `examen` | Simulacro de 30 minutos sin ayudas, con nota y lista de repaso |
 | | Progreso y logros | `puntos` | Tu rango, racha, récords y logros |
+| | Certificado | `certificado [nombre]` | Tu diploma en HTML, para imprimir. Hay que aprobar el examen |
 | | Chuleta | `chuleta [palabra]` | Las soluciones e ideas de lo que ya has resuelto |
 | | Diccionario | `comandos [palabra]` | Qué hace cada comando |
 | **Crear** | Tus misiones | `mias` | Crea, prueba y comparte tus propias misiones |
@@ -49,17 +53,21 @@ Dentro de una partida: `mision` (repite el enunciado), `comandos` (la lista expl
 ./bashgames.sh mias instalar ARCHIVO   # añade la de otra persona
 ```
 
-El ejemplo explica cada parte. Las misiones de Git y de permisos (`paquetes/`) usan el mismo formato.
+El ejemplo explica cada parte. Las misiones de Git, Docker, sistemas y permisos (`paquetes/`) usan el mismo formato.
 
 ### Seguridad
 
 **No es un entorno aislado:** los comandos se ejecutan de verdad, con tus permisos. Cada partida usa una carpeta temporal que se borra al salir; no trabajes fuera de ella. Por eso el juego no arranca como root (salvo con `--permitir-root`; el quiz sí funciona).
 
+**Las misiones de administración** trabajan con copias de los archivos del sistema: no tocan tus usuarios, servicios ni discos.
+
+**Las misiones de Docker** crean contenedores, imágenes, redes y volúmenes reales, todos con nombres `bashgames-*`. Al empezar y al salir se borra todo lo que se llame así; no uses ese prefijo para lo tuyo.
+
 **Una misión de otra persona es un programa:** léela antes de instalarla. `mias instalar` te la enseña y pide confirmación.
 
 ### Requisitos
 
-Linux o WSL con Bash 4 o superior y las herramientas habituales. Las misiones de Git necesitan `git`. Las de red (23 a 27) y *El faro apagado* necesitan `python3`, `curl` y `ss` o `lsof`; usan servidores que solo escuchan en tu equipo. En macOS harían falta un Bash más reciente y GNU coreutils; no está probado.
+Linux o WSL con Bash 4 o superior y las herramientas habituales. Las misiones de Git necesitan `git`. Las de Docker, el servicio en marcha y que tu usuario pueda usarlo; la primera vez descargan la imagen `alpine` (unos 4 MB), que se queda instalada. Las de red (23 a 27) y *El faro apagado* necesitan `python3`, `curl` y `ss` o `lsof`; usan servidores que solo escuchan en tu equipo. En macOS harían falta un Bash más reciente y GNU coreutils; no está probado.
 
 El progreso y tus misiones se guardan en `~/.local/share/bashgames/`. Si jugabas cuando se llamaba gamebash, tu progreso se copia solo la primera vez.
 
@@ -67,4 +75,5 @@ El progreso y tus misiones se guardan en `~/.local/share/bashgames/`. Si jugabas
 
 ```bash
 bash tests/test.sh
+bash tests/docker.sh   # solo con Docker en marcha
 ```

@@ -13,7 +13,7 @@ export GB_RAIZ GB_DATOS
 
 # shellcheck source=lib/comun.sh
 source "$GB_RAIZ/lib/comun.sh"
-for juego in inicio misiones taller quiz contrarreloj paquete mias duelo extras examen; do
+for juego in inicio misiones taller quiz contrarreloj paquete mias duelo extras examen historia certificado; do
   # shellcheck source=/dev/null
   source "$GB_RAIZ/juegos/$juego.sh"
 done
@@ -37,10 +37,13 @@ Aprender
   inicio [N]      Primeros pasos, para empezar desde cero (N: del 1 al $TOTAL_INICIO)
   misiones [N]    Retos en un Bash real (N: del 1 al $TOTAL_MISIONES)
   permisos [N]    SUID, SGID, sticky bit y umask (N: del 1 al $TOTAL_PERMISOS)
+  sistemas [N]    Usuarios, cron, servicios, registros y discos (N: del 1 al $TOTAL_SISTEMAS)
   git [N]         Git en un repositorio de verdad (N: del 1 al $TOTAL_GIT)
+  docker [N]      Contenedores, imágenes, volúmenes y redes (N: del 1 al $TOTAL_DOCKER)
   taller [N]      Arregla scripts con errores clásicos (N: del 1 al $TOTAL_TALLER)
 
 Jugar
+  historia        Una campaña que une todos los juegos
   quiz            10 preguntas de opción múltiple
   contrarreloj    Escribe el comando antes de que acabe el tiempo
   aventura [1|2]  1: El servidor fantasma · 2: El faro apagado
@@ -50,6 +53,7 @@ Tu progreso
   diario          Sesión corta: 5 preguntas y 3 retos
   examen          Simulacro de $MINUTOS_EXAMEN minutos, con nota
   puntos          Tu rango, racha, récords y logros
+  certificado [NOMBRE]  Tu diploma, al aprobar el examen
   chuleta [X]     Apuntes de lo que has resuelto (sobre X)
   comandos [X]    Diccionario de comandos (sobre X)
 
@@ -64,11 +68,12 @@ Sin juego, abre el menú.
 FIN_AYUDA
 }
 
-RANGOS=('0 Aprendiz' '300 Explorador' '800 Operador' '1500 Administrador' '2200 Gurú' '3800 Maestro' '5500 Leyenda' '7500 Mito')
+RANGOS=('0 Aprendiz' '300 Explorador' '800 Operador' '1500 Administrador' '2200 Gurú' '3800 Maestro' '5500 Leyenda' '7500 Mito' '9000 Titán')
 
-ver_rango() {
-  local total=0 r nombre='' desde=0 siguiente='' racha
-  for r in "mision $TOTAL_MISIONES" "taller $TOTAL_TALLER" "inicio $TOTAL_INICIO" "permisos $TOTAL_PERMISOS" "git $TOTAL_GIT"; do
+# Deja en RANGO, PUNTOS_TOTALES, DESDE y SIGUIENTE_RANGO la situación actual.
+calcular_rango() {
+  local total=0 r
+  for r in "mision $TOTAL_MISIONES" "taller $TOTAL_TALLER" "inicio $TOTAL_INICIO" "permisos $TOTAL_PERMISOS" "git $TOTAL_GIT" "sistemas $TOTAL_SISTEMAS" "docker $TOTAL_DOCKER"; do
     contar_hechos "${r% *}" "${r#* }"
     total=$((total + PUNTOS))
   done
@@ -76,11 +81,18 @@ ver_rango() {
     punto "$r"
     total=$((total + REPLY))
   done
+  PUNTOS_TOTALES=$total SIGUIENTE_RANGO=''
   for r in "${RANGOS[@]}"; do
-    if ((total >= ${r%% *})); then nombre=${r#* } desde=${r%% *}; else siguiente=$r; break; fi
+    if ((total >= ${r%% *})); then RANGO=${r#* } DESDE=${r%% *}; else SIGUIENTE_RANGO=$r; break; fi
   done
+}
+
+ver_rango() {
+  local total desde siguiente racha
+  calcular_rango
+  total=$PUNTOS_TOTALES desde=$DESDE siguiente=$SIGUIENTE_RANGO
   racha=$(leer_racha)
-  printf '  %s%s%s · %d puntos · racha: %s\n' "$NEGRITA$AMARILLO" "$nombre" "$FIN" "$total" "$(dias "$racha")"
+  printf '  %s%s%s · %d puntos · racha: %s\n' "$NEGRITA$AMARILLO" "$RANGO" "$FIN" "$total" "$(dias "$racha")"
   if [[ -n $siguiente ]]; then
     printf '  %s %sfaltan %d para %s%s\n' "$(barra $((total - desde)) $((${siguiente%% *} - desde)) 30)" \
       "$GRIS" $((${siguiente%% *} - total)) "${siguiente#* }" "$FIN"
@@ -106,7 +118,9 @@ ver_puntos() {
   opcion '' 'Primeros pasos' "$(detalle_niveles inicio "$TOTAL_INICIO")"
   opcion '' 'Misiones' "$(detalle_niveles mision "$TOTAL_MISIONES")"
   opcion '' 'Permisos especiales' "$(detalle_niveles permisos "$TOTAL_PERMISOS")"
+  opcion '' 'Administrar sistemas' "$(detalle_niveles sistemas "$TOTAL_SISTEMAS")"
   opcion '' 'Git' "$(detalle_niveles git "$TOTAL_GIT")"
+  opcion '' 'Docker' "$(detalle_niveles docker "$TOTAL_DOCKER")"
   opcion '' 'Taller' "$(detalle_niveles taller "$TOTAL_TALLER")"
   seccion RÉCORDS
   opcion '' 'Quiz' "$(detalle_quiz)"
@@ -119,11 +133,19 @@ ver_puntos() {
 
 # Deja en SIGUIENTE lo más útil ahora (juego, nivel y texto): repasar o avanzar.
 recomendar() {
-  local n p g t rm rt rp rg i=''
+  local n p g t s d rm rt rp rg rs rd h i=''
   rm=$(nivel_para_repasar mision "$TOTAL_MISIONES")
   rt=$(nivel_para_repasar taller "$TOTAL_TALLER")
   rp=$(nivel_para_repasar permisos "$TOTAL_PERMISOS")
   rg=$(nivel_para_repasar git "$TOTAL_GIT")
+  rs=$(nivel_para_repasar sistemas "$TOTAL_SISTEMAS")
+  rd=''
+  d=''
+  if command -v docker > /dev/null; then
+    rd=$(nivel_para_repasar docker "$TOTAL_DOCKER")
+    d=$(nivel_pendiente docker "$TOTAL_DOCKER")
+  fi
+  s=$(nivel_pendiente sistemas "$TOTAL_SISTEMAS")
   n=$(nivel_pendiente mision "$TOTAL_MISIONES")
   p=$(nivel_pendiente permisos "$TOTAL_PERMISOS")
   t=$(nivel_pendiente taller "$TOTAL_TALLER")
@@ -131,6 +153,12 @@ recomendar() {
   if command -v git > /dev/null; then g=$(nivel_pendiente git "$TOTAL_GIT"); else rg=''; fi
   # Los primeros pasos solo se proponen a quien ya ha empezado por ahí.
   if (($(leer_punto inicio.1) > 0)); then i=$(nivel_pendiente inicio "$TOTAL_INICIO"); fi
+  # historia.abierta: 1 al entrar en ella. "historia" pasa a 1 al terminarla.
+  h=''
+  if (($(leer_punto historia) == 0 && ($(leer_punto historia.abierta) > 0 || $(leer_punto racha.ultimo) == 0))); then
+    capitulo_actual
+    h=$H_CAPITULO
+  fi
   # La sesión diaria se propone a quien ya ha jugado otro día.
   if (($(leer_punto racha.ultimo) > 0 && $(leer_punto racha.ultimo) < $(hoy))); then
     SIGUIENTE=(diario '' "Sesión diaria: 5 preguntas y 3 retos")
@@ -139,11 +167,17 @@ recomendar() {
   elif [[ -n $rt ]]; then SIGUIENTE=(taller "$rt" "Repaso del taller $rt: ${T_NOMBRES[rt]}")
   elif [[ -n $rp ]]; then SIGUIENTE=(permisos "$rp" "Repaso de permisos $rp: ${P_NOMBRES[rp]}")
   elif [[ -n $rg ]]; then SIGUIENTE=(git "$rg" "Repaso de Git $rg: ${G_NOMBRES[rg]}")
+  elif [[ -n $rs ]]; then SIGUIENTE=(sistemas "$rs" "Repaso de sistemas $rs: ${S_NOMBRES[rs]}")
+  elif [[ -n $rd ]]; then SIGUIENTE=(docker "$rd" "Repaso de Docker $rd: ${D_NOMBRES[rd]}")
+  # Quien empieza de cero, o ya va por la historia, sigue por ella.
+  elif [[ -n $h ]]; then SIGUIENTE=(historia '' "Modo historia, capítulo $h: ${H_TITULOS[h]}")
   elif [[ -n $i ]]; then SIGUIENTE=(inicio "$i" "Primeros pasos $i: ${I_NOMBRES[i]}")
   elif [[ -n $n ]]; then SIGUIENTE=(misiones "$n" "Misión $n: ${NOMBRES[n]}")
   elif [[ -n $p ]]; then SIGUIENTE=(permisos "$p" "Permisos $p: ${P_NOMBRES[p]}")
+  elif [[ -n $s ]]; then SIGUIENTE=(sistemas "$s" "Sistemas $s: ${S_NOMBRES[s]}")
   elif [[ -n $t ]]; then SIGUIENTE=(taller "$t" "Taller $t: ${T_NOMBRES[t]}")
   elif [[ -n $g ]]; then SIGUIENTE=(git "$g" "Git $g: ${G_NOMBRES[g]}")
+  elif [[ -n $d ]]; then SIGUIENTE=(docker "$d" "Docker $d: ${D_NOMBRES[d]}")
   elif (($(leer_punto aventura) == 0)); then SIGUIENTE=(aventura 1 "Aventura: El servidor fantasma")
   elif (($(leer_punto aventura2) == 0)); then SIGUIENTE=(aventura 2 "Aventura: El faro apagado")
   elif (($(leer_punto examen) < 50)); then SIGUIENTE=(examen '' "Examen: comprueba lo que sabes")
@@ -184,12 +218,13 @@ abrir_juego() { # JUEGO [ARGUMENTOS]
   local juego=$1
   shift
   case $juego in
-    inicio | misiones | permisos | git | taller | mias) con_comandos_reales "jugar_$juego" "$@" ;;
-    contrarreloj | duelo | diario | examen) con_comandos_reales "jugar_$juego" ;;
+    inicio | misiones | permisos | sistemas | git | docker | taller | mias) con_comandos_reales "jugar_$juego" "$@" ;;
+    contrarreloj | duelo | diario | examen | historia) con_comandos_reales "jugar_$juego" ;;
     aventura) con_comandos_reales elegir_aventura "$@" ;;
     quiz) jugar_quiz ;;
     puntos) ver_puntos ;;
     chuleta) ver_chuleta "$@" ;;
+    certificado) hacer_certificado "$*" ;;
     comandos) ver_comandos "$@" ;;
     -h | --help) ayuda ;;
     *) ayuda >&2; return 2 ;;
@@ -197,7 +232,7 @@ abrir_juego() { # JUEGO [ARGUMENTOS]
 }
 
 # El orden de MENU es el de los números que se ven en pantalla.
-MENU=('' inicio misiones permisos git taller quiz contrarreloj 'aventura 1' 'aventura 2' duelo diario examen puntos chuleta comandos mias)
+MENU=('' inicio misiones permisos sistemas git docker taller historia quiz contrarreloj 'aventura 1' 'aventura 2' duelo diario examen puntos certificado chuleta comandos mias)
 
 menu() {
   local op juego=()
@@ -214,22 +249,26 @@ menu() {
     opcion 1 'Primeros pasos' "$(detalle_niveles inicio "$TOTAL_INICIO")"
     opcion 2 'Misiones' "$(detalle_niveles mision "$TOTAL_MISIONES")"
     opcion 3 'Permisos especiales' "$(detalle_niveles permisos "$TOTAL_PERMISOS")"
-    opcion 4 'Git' "$(detalle_niveles git "$TOTAL_GIT")"
-    opcion 5 'Taller' "$(detalle_niveles taller "$TOTAL_TALLER")"
+    opcion 4 'Administrar sistemas' "$(detalle_niveles sistemas "$TOTAL_SISTEMAS")"
+    opcion 5 'Git' "$(detalle_niveles git "$TOTAL_GIT")"
+    opcion 6 'Docker' "$(detalle_niveles docker "$TOTAL_DOCKER")"
+    opcion 7 'Taller' "$(detalle_niveles taller "$TOTAL_TALLER")"
     seccion JUGAR
-    opcion 6 'Quiz' "$(detalle_quiz)"
-    opcion 7 'Contrarreloj' "$(detalle_record contrarreloj 800)"
-    opcion 8 'El servidor fantasma' "$(detalle_record aventura 1000)"
-    opcion 9 'El faro apagado' "$(detalle_record aventura2 600)"
-    opcion 10 'Duelo' "${GRIS}2 jugadores$FIN"
+    opcion 8 'Modo historia' "${GRIS}la campaña completa$FIN"
+    opcion 9 'Quiz' "$(detalle_quiz)"
+    opcion 10 'Contrarreloj' "$(detalle_record contrarreloj 800)"
+    opcion 11 'El servidor fantasma' "$(detalle_record aventura 1000)"
+    opcion 12 'El faro apagado' "$(detalle_record aventura2 600)"
+    opcion 13 'Duelo' "${GRIS}2 jugadores$FIN"
     seccion 'TU PROGRESO'
-    opcion 11 'Sesión diaria' "${GRIS}unos 10 minutos$FIN"
-    opcion 12 'Examen' "$(detalle_record examen 100)"
-    opcion 13 'Progreso y logros'
-    opcion 14 'Tu chuleta' "${GRIS}lo que ya has resuelto$FIN"
-    opcion 15 'Diccionario' "${GRIS}qué hace cada comando$FIN"
+    opcion 14 'Sesión diaria' "${GRIS}unos 10 minutos$FIN"
+    opcion 15 'Examen' "$(detalle_record examen 100)"
+    opcion 16 'Progreso y logros'
+    opcion 17 'Certificado' "${GRIS}aprueba el examen$FIN"
+    opcion 18 'Tu chuleta' "${GRIS}lo que ya has resuelto$FIN"
+    opcion 19 'Diccionario' "${GRIS}qué hace cada comando$FIN"
     seccion CREAR
-    opcion 16 'Tus misiones' "${GRIS}crea, prueba y comparte$FIN"
+    opcion 20 'Tus misiones' "${GRIS}crea, prueba y comparte$FIN"
     espacio
     opcion 0 'Salir'
     espacio

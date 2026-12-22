@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Misiones en archivos sueltos. Los paquetes incluidos (git, permisos) y las que
+# Misiones en archivos sueltos. Los paquetes incluidos (paquetes/) y las que
 # crea el jugador usan el mismo formato, explicado en crear_plantilla.
 
 # Carga el archivo: define NOMBRE, TEXTO, PISTAS, SOLUCION, LECCION y las
@@ -105,8 +105,39 @@ listar_paquete() {
 }
 listar_paquete git G_ARCHIVOS G_NOMBRES
 listar_paquete permisos P_ARCHIVOS P_NOMBRES
+listar_paquete sistemas S_ARCHIVOS S_NOMBRES
+listar_paquete docker D_ARCHIVOS D_NOMBRES
 TOTAL_GIT=$((${#G_ARCHIVOS[@]} - 1))
 TOTAL_PERMISOS=$((${#P_ARCHIVOS[@]} - 1))
+TOTAL_SISTEMAS=$((${#S_ARCHIVOS[@]} - 1))
+TOTAL_DOCKER=$((${#D_ARCHIVOS[@]} - 1))
+
+# Se pregunta a Docker una sola vez: puede tardar.
+disponible_docker() {
+  if [[ -z ${DOCKER_OK:-} ]]; then
+    DOCKER_OK=0
+    if command -v docker > /dev/null && timeout 5 docker info > /dev/null 2>&1; then DOCKER_OK=1; fi
+  fi
+  ((DOCKER_OK))
+}
+
+# Las misiones parten de la imagen alpine. Si falta, se descarga una vez.
+preparar_docker() {
+  # Dentro de la partida HOME cambia, pero Docker necesita tu configuración.
+  export DOCKER_CONFIG=${DOCKER_CONFIG:-$HOME/.docker}
+  DOCKER_OK=''
+  if ! disponible_docker; then
+    mal "Estas misiones necesitan Docker en marcha, y que tu usuario pueda usarlo (prueba: docker info)."
+    return 1
+  fi
+  if docker image inspect alpine > /dev/null 2>&1; then return 0; fi
+  read -r -p 'Hay que descargar la imagen alpine (unos 4 MB). ¿La descargo? [S/n]: ' REPLY || { echo; return 1; }
+  if [[ ${REPLY,,} == n* ]]; then return 1; fi
+  if docker pull alpine; then return 0; fi
+  aviso "Docker Hub no responde. Pruebo con la réplica de Google..."
+  docker pull mirror.gcr.io/library/alpine && docker tag mirror.gcr.io/library/alpine alpine &&
+    docker rmi mirror.gcr.io/library/alpine > /dev/null
+}
 
 jugar_nivel_git() {
   if ! command -v git > /dev/null; then mal "Estas misiones necesitan git. Instálalo y vuelve."; return 1; fi
@@ -117,5 +148,16 @@ jugar_nivel_permisos() {
   jugar_archivo "${P_ARCHIVOS[$1]}" || return 1
   completar_nivel "permisos.$1" "$PUNTOS_ARCHIVO"
 }
+jugar_nivel_sistemas() {
+  jugar_archivo "${S_ARCHIVOS[$1]}" || return 1
+  completar_nivel "sistemas.$1" "$PUNTOS_ARCHIVO"
+}
+jugar_nivel_docker() {
+  preparar_docker || return 1
+  jugar_archivo "${D_ARCHIVOS[$1]}" || return 1
+  completar_nivel "docker.$1" "$PUNTOS_ARCHIVO"
+}
 jugar_git() { elegir_nivel Git git "$TOTAL_GIT" G_NOMBRES jugar_nivel_git "${1:-}"; }
 jugar_permisos() { elegir_nivel 'Permisos especiales' permisos "$TOTAL_PERMISOS" P_NOMBRES jugar_nivel_permisos "${1:-}"; }
+jugar_sistemas() { elegir_nivel 'Administración de sistemas' sistemas "$TOTAL_SISTEMAS" S_NOMBRES jugar_nivel_sistemas "${1:-}"; }
+jugar_docker() { elegir_nivel Docker docker "$TOTAL_DOCKER" D_NOMBRES jugar_nivel_docker "${1:-}"; }
