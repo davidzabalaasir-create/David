@@ -1,0 +1,106 @@
+# shellcheck shell=bash disable=SC2016
+# Contrarreloj. Cada reto son 2 elementos: enunciado y solución de referencia.
+# La salida del jugador se compara con la que produce la solución.
+
+RETOS=(
+'Muestra cuántas líneas de app.log contienen ERROR (solo el número).' 'grep -c ERROR app.log'
+'Muestra los nombres de usuario (1.er campo) de usuarios.txt, separado por ":".' 'cut -d: -f1 usuarios.txt'
+'Suma la 2.ª columna de gastos.txt.' "awk '{s += \$2} END {print s}' gastos.txt"
+'Muestra solo las líneas 3 a 5 de app.log.' "sed -n '3,5p' app.log"
+'Muestra gastos.txt ordenado por la 2.ª columna, de mayor a menor.' 'sort -k2,2nr gastos.txt'
+'Muestra los colores de colores.txt sin repetir, en orden alfabético.' 'sort -u colores.txt'
+'Muestra el color que más se repite en colores.txt (solo el nombre).' "sort colores.txt | uniq -c | sort -rn | awk 'NR == 1 {print \$2}'"
+'Cuenta los archivos .conf que hay en etc/ y sus subcarpetas (solo el número).' "find etc -type f -name '*.conf' | wc -l"
+'Muestra colores.txt en MAYÚSCULAS.' 'tr a-z A-Z < colores.txt'
+'Muestra el último campo de cada línea de app.log.' "awk '{print \$NF}' app.log"
+'Muestra los usuarios de usuarios.txt cuyo shell es /bin/bash (solo el nombre).' "awk -F: '\$NF == \"/bin/bash\" {print \$1}' usuarios.txt"
+'Muestra app.log sin las líneas DEBUG.' 'grep -v DEBUG app.log'
+)
+RETOS_POR_PARTIDA=8
+SEGUNDOS_POR_RETO=45
+
+preparar_contrarreloj() {
+  printf '%s\n' '10:01 INFO inicio web1' '10:02 DEBUG carga web2' '10:03 ERROR disco db1' \
+    '10:04 INFO login web1' '10:05 ERROR red web2' '10:06 DEBUG cache db1' \
+    '10:07 ERROR memoria web3' '10:08 INFO fin web1' > app.log
+  printf '%s\n' 'ana:x:1001:/home/ana:/bin/bash' 'luis:x:1002:/home/luis:/bin/zsh' \
+    'nginx:x:33:/var/www:/usr/sbin/nologin' 'eva:x:1003:/home/eva:/bin/bash' > usuarios.txt
+  printf '%s\n' 'luz 80' 'comida 310' 'agua 25' 'internet 40' 'alquiler 700' > gastos.txt
+  printf '%s\n' rojo azul verde rojo negro azul rojo > colores.txt
+  mkdir -p etc/nginx/sitios etc/ssh
+  touch etc/red.conf etc/nginx/nginx.conf etc/nginx/sitios/web.conf etc/ssh/clave.pub etc/hosts
+}
+
+# ejecutar_reto COMANDO SEGUNDOS: lo corre sobre una copia nueva de los datos.
+# La salida va a un archivo con tamaño limitado, por si el comando no para.
+ejecutar_reto() {
+  local copia=$GB_TMP/copia
+  chmod -R u+rwx "$copia" 2> /dev/null
+  rm -rf "$copia"
+  cp -R "$GB_DIR" "$copia"
+  {
+    (
+      cd "$copia" || exit 1
+      ulimit -f 1024
+      HOME=$copia exec timeout -k 1 "$2" bash -c "$1"
+    ) > "$GB_ESTADO/salida" 2> "$GB_ESTADO/error" < /dev/null
+  } 2> /dev/null # oculta el aviso de Bash si se supera el límite
+}
+
+salida_normal() { awk '{$1 = $1; print}' "$GB_ESTADO/salida" | tr -d '\0'; }
+
+jugar_contrarreloj() {
+  local total=$((${#RETOS[@]} / 2)) indices=() i n=0 cmd esperado limite resta gana puntos=0
+  for ((i = 0; i < total; i++)); do indices+=("$i"); done
+  barajar "${indices[@]}"
+  indices=("${BARAJADO[@]:0:RETOS_POR_PARTIDA}")
+  crear_partida
+  (cd "$GB_DIR" && preparar_contrarreloj)
+
+  titulo "Contrarreloj"
+  echo "$RETOS_POR_PARTIDA retos de $SEGUNDOS_POR_RETO segundos. Puedes reintentar hasta que acabe el tiempo."
+  echo "Todo lo que escribas se ejecuta: también puedes mirar los archivos con head o cat."
+  echo "Escribe q para salir."
+  read -r -p 'Pulsa Enter para empezar... ' || { echo; terminar_partida; return 0; }
+
+  for i in "${indices[@]}"; do
+    n=$((n + 1))
+    ejecutar_reto "${RETOS[i * 2 + 1]}" 5
+    esperado=$(salida_normal)
+    printf '\n%s%d/%d. %s%s\n' "$NEGRITA" "$n" "$RETOS_POR_PARTIDA" "${RETOS[i * 2]}" "$FIN"
+    limite=$((SECONDS + SEGUNDOS_POR_RETO))
+    gana=0
+    while resta=$((limite - SECONDS)); (( resta > 0 )); do
+      cmd=''
+      if ! read -e -r -t "$resta" -p "[${resta}s] \$ " cmd; then
+        echo
+        # Sin tiempo agotado, es fin de entrada (Ctrl+D): salir.
+        if (( SECONDS < limite )); then terminar_partida; return 0; fi
+        break
+      fi
+      if [[ $cmd == q ]]; then aviso "Contrarreloj abandonado."; terminar_partida; return 0; fi
+      if [[ -z ${cmd//[[:space:]]/} ]]; then continue; fi
+      resta=$((limite - SECONDS))
+      if (( resta <= 0 )); then break; fi
+      ejecutar_reto "$cmd" $((resta < 5 ? resta : 5))
+      if [[ $(salida_normal) == "$esperado" ]]; then gana=1; break; fi
+      head -n 10 "$GB_ESTADO/salida"
+      head -n 3 "$GB_ESTADO/error"
+      mal "Esa no es la salida pedida."
+    done
+    if (( gana )); then
+      resta=$((limite - SECONDS))
+      if (( resta < 0 )); then resta=0; fi
+      gana=$((50 + 50 * resta / SEGUNDOS_POR_RETO))
+      puntos=$((puntos + gana))
+      bien "¡Correcto! +$gana"
+    else
+      mal "Tiempo agotado."
+    fi
+    printf '  Una solución: %s\n' "${RETOS[i * 2 + 1]}"
+  done
+  terminar_partida
+  titulo "Resultado: $puntos/800"
+  if (( puntos > $(leer_punto contrarreloj) )); then bien "¡Nuevo récord!"; fi
+  guardar_max contrarreloj "$puntos"
+}

@@ -1,1 +1,36 @@
 # David
+
+## gamebash
+
+Mini juegos para practicar comandos de Linux (nivel avanzado) en una terminal real.
+
+```bash
+./gamebash.sh
+```
+
+| Juego | Comando | En qué consiste |
+|---|---|---|
+| Misiones | `./gamebash.sh misiones [N]` | 10 retos: grep, awk, sed, find, permisos, enlaces, procesos, tar y scripts |
+| Quiz | `./gamebash.sh quiz` | 10 preguntas al azar de un banco de 30 |
+| Contrarreloj | `./gamebash.sh contrarreloj` | 8 retos de una línea, 45 segundos cada uno |
+| Aventura | `./gamebash.sh aventura` | *El servidor fantasma*: 5 capítulos de investigación |
+
+`./gamebash.sh puntos` muestra tus récords.
+
+Dentro de las misiones y la aventura tienes estas órdenes: `mision` (repite el enunciado), `pista` (-20 puntos) y `abandonar`. En las misiones, además, `comprobar` y `reiniciar`; en la aventura, `resolver <clave>`.
+
+### Seguridad
+
+**No es un entorno aislado:** los comandos se ejecutan de verdad, con tus permisos. Cada partida usa una carpeta temporal que se borra al salir; no trabajes fuera de ella. Por eso el juego no arranca como root (salvo con `--permitir-root`; el quiz sí funciona).
+
+### Requisitos
+
+Linux o WSL con Bash 4 o superior y las herramientas habituales. En macOS harían falta un Bash más reciente y GNU coreutils; no está probado.
+
+Los récords se guardan en `~/.local/share/gamebash/`.
+
+### Pruebas
+
+```bash
+bash tests/test.sh
+```

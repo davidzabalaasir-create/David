@@ -1,0 +1,127 @@
+# shellcheck shell=bash
+# Funciones compartidas por todos los juegos.
+
+if [[ -t 1 && -z ${NO_COLOR:-} ]]; then
+  ROJO=$'\e[31m' VERDE=$'\e[32m' AMARILLO=$'\e[33m' CIAN=$'\e[36m' NEGRITA=$'\e[1m' FIN=$'\e[0m'
+else
+  ROJO='' VERDE='' AMARILLO='' CIAN='' NEGRITA='' FIN=''
+fi
+
+titulo() { printf '\n%s%s== %s ==%s\n\n' "$NEGRITA" "$CIAN" "$1" "$FIN"; }
+bien()   { printf '%s✔ %s%s\n' "$VERDE" "$1" "$FIN"; }
+mal()    { printf '%s✘ %s%s\n' "$ROJO" "$1" "$FIN"; }
+aviso()  { printf '%s%s%s\n' "$AMARILLO" "$1" "$FIN"; }
+
+# --- Puntuación: líneas "clave valor", leídas siempre como texto ---
+
+leer_punto() {
+  local clave valor
+  if [[ -f $GB_DATOS/puntos ]]; then
+    while read -r clave valor; do
+      if [[ $clave == "$1" && $valor =~ ^[0-9]{1,6}$ ]]; then
+        echo "$((10#$valor))"
+        return
+      fi
+    done < "$GB_DATOS/puntos"
+  fi
+  echo 0
+}
+
+# Guarda el valor solo si mejora el anterior.
+guardar_max() {
+  local clave=$1 valor=$2 k v nuevo
+  (( valor > $(leer_punto "$clave") )) || return 0
+  mkdir -p "$GB_DATOS" || return 0
+  nuevo=$(
+    if [[ -f $GB_DATOS/puntos ]]; then
+      while read -r k v; do
+        [[ -z $k || $k == "$clave" ]] || printf '%s %s\n' "$k" "$v"
+      done < "$GB_DATOS/puntos"
+    fi
+    printf '%s %s\n' "$clave" "$valor"
+  )
+  printf '%s\n' "$nuevo" > "$GB_DATOS/puntos"
+}
+
+# --- Carpeta temporal y procesos de la partida ---
+
+crear_partida() {
+  terminar_partida
+  GB_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gamebash.XXXXXX") || exit 1
+  GB_DIR=$GB_TMP/juego
+  GB_ESTADO=$GB_TMP/estado
+  mkdir "$GB_DIR" "$GB_ESTADO"
+  export GB_TMP GB_DIR GB_ESTADO
+}
+
+# Lanza un script de fondo y anota su PID para poder limpiarlo.
+lanzar() {
+  bash "$@" > /dev/null 2>&1 < /dev/null &
+  echo "$!" >> "$GB_ESTADO/procesos"
+}
+
+vivo() {
+  local estado
+  estado=$(ps -o stat= -p "$1" 2> /dev/null) || return 1
+  [[ -n $estado && $estado != Z* ]]
+}
+
+# Solo toca procesos anotados cuya línea de comando sigue siendo la del juego:
+# así no afecta a otro programa si el sistema reutilizó el PID.
+matar_procesos() {
+  local pid
+  [[ -f $GB_ESTADO/procesos ]] || return 0
+  while read -r pid; do
+    if [[ $pid =~ ^[0-9]+$ && $(ps -ww -o args= -p "$pid" 2> /dev/null) == *"$GB_TMP/"* ]]; then
+      kill -9 "$pid" 2> /dev/null
+    fi
+  done < "$GB_ESTADO/procesos"
+  rm -f "$GB_ESTADO/procesos"
+}
+
+terminar_partida() {
+  [[ -n ${GB_TMP:-} && $GB_TMP == */gamebash.* && -d $GB_TMP ]] || return 0
+  matar_procesos
+  chmod -R u+rwx "$GB_TMP" 2> /dev/null
+  rm -rf -- "$GB_TMP"
+  GB_TMP=''
+}
+
+# Abre un Bash real en la carpeta de la partida.
+# HOME apunta a esa carpeta para que "cd" y "~" no lleven a tus archivos.
+abrir_shell() {
+  export GB_JUEGO=$1
+  HOME=$GB_DIR bash --rcfile "$GB_RAIZ/lib/shell.rc" -i
+}
+
+leer_estado() { cat "$GB_ESTADO/$1" 2> /dev/null || echo "${2:-0}"; }
+
+# dar_pista PISTA1 PISTA2: muestra la siguiente y la cuenta.
+dar_pista() {
+  local n
+  n=$(leer_estado pistas)
+  if (( n >= $# )); then
+    aviso "No quedan más pistas. Repito la última:"
+    printf '%s\n' "${!#}"
+    return
+  fi
+  n=$((n + 1))
+  echo "$n" > "$GB_ESTADO/pistas"
+  aviso "Pista $n de $# (-20 puntos):"
+  printf '%s\n' "${!n}"
+}
+
+puntos_con_pistas() { echo $((100 - 20 * $(leer_estado pistas))); }
+
+# Baraja los argumentos y los deja en el array BARAJADO.
+barajar() {
+  local i j t
+  BARAJADO=("$@")
+  for ((i = ${#BARAJADO[@]} - 1; i > 0; i--)); do
+    j=$((RANDOM % (i + 1)))
+    t=${BARAJADO[i]} BARAJADO[i]=${BARAJADO[j]} BARAJADO[j]=$t
+  done
+}
+
+# Permisos en octal (GNU o BSD).
+modo() { stat -c %a "$1" 2> /dev/null || stat -f %Lp "$1"; }
