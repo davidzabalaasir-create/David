@@ -11,7 +11,7 @@ Mini juegos para practicar comandos de Linux (nivel avanzado) en una terminal re
 | Juego | Comando | En qué consiste |
 |---|---|---|
 | Misiones | `./gamebash.sh misiones [N]` | 16 retos: grep, awk, sed, find, permisos, procesos, tar, join, redirecciones, scripts... |
-| Quiz | `./gamebash.sh quiz` | 10 preguntas de un banco de 30, con repaso espaciado |
+| Quiz | `./gamebash.sh quiz` | 10 preguntas de un banco de 60, con repaso espaciado |
 | Contrarreloj | `./gamebash.sh contrarreloj` | 8 retos de una línea, 45 segundos cada uno |
 | Aventura | `./gamebash.sh aventura` | *El servidor fantasma*: 5 capítulos de investigación |
 
