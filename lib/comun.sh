@@ -27,10 +27,8 @@ leer_punto() {
   echo 0
 }
 
-# Guarda el valor solo si mejora el anterior.
-guardar_max() {
+guardar() {
   local clave=$1 valor=$2 k v nuevo
-  (( valor > $(leer_punto "$clave") )) || return 0
   mkdir -p "$GB_DATOS" || return 0
   nuevo=$(
     if [[ -f $GB_DATOS/puntos ]]; then
@@ -41,6 +39,36 @@ guardar_max() {
     printf '%s %s\n' "$clave" "$valor"
   )
   printf '%s\n' "$nuevo" > "$GB_DATOS/puntos"
+}
+
+# Guarda el valor solo si mejora el anterior.
+guardar_max() {
+  if (( $2 > $(leer_punto "$1") )); then guardar "$1" "$2"; fi
+}
+
+# Número de día en hora local (GB_HOY permite fijarlo en las pruebas).
+hoy() {
+  local z s
+  if [[ -n ${GB_HOY:-} ]]; then echo "$GB_HOY"; return; fi
+  read -r s z < <(date '+%s %z')
+  echo $(((s + ${z:0:1}1 * (10#${z:1:2} * 3600 + 10#${z:3:2} * 60)) / 86400))
+}
+
+# Racha: días seguidos completando algo.
+anotar_racha() {
+  local dia ultimo
+  dia=$(hoy)
+  ultimo=$(leer_punto racha.ultimo)
+  if (( ultimo == dia )); then return 0; fi
+  if (( ultimo == dia - 1 )); then
+    guardar racha.dias $(($(leer_punto racha.dias) + 1))
+  else
+    guardar racha.dias 1
+  fi
+  guardar racha.ultimo "$dia"
+}
+leer_racha() {
+  if (( $(leer_punto racha.ultimo) >= $(hoy) - 1 )); then leer_punto racha.dias; else echo 0; fi
 }
 
 # --- Carpeta temporal y procesos de la partida ---

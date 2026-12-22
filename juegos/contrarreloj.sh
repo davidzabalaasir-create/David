@@ -103,4 +103,5 @@ jugar_contrarreloj() {
   titulo "Resultado: $puntos/800"
   if (( puntos > $(leer_punto contrarreloj) )); then bien "¡Nuevo récord!"; fi
   guardar_max contrarreloj "$puntos"
+  if (( puntos > 0 )); then anotar_racha; fi
 }
