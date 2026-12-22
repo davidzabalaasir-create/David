@@ -47,5 +47,8 @@ jobs:
           done
           echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
       - run: bash tests/test.sh
+      # Aunque falle una, interesa el resultado de las demás.
       - run: bash tests/instalar.sh
+        if: ${{ !cancelled() }}
       - run: bash tests/ui.sh
+        if: ${{ !cancelled() }}

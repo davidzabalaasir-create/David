@@ -6,6 +6,7 @@ Lee BASE.json y escribe en BASE.puerto el puerto en el que escucha.
 import http.server
 import json
 import os
+import socketserver
 import sys
 from urllib.parse import parse_qs, urlsplit
 
@@ -80,6 +81,11 @@ class Peticion(http.server.BaseHTTPRequestHandler):
 
 class Servidor(http.server.ThreadingHTTPServer):
     daemon_threads = True
+
+    def server_bind(self):
+        # El de HTTPServer busca el nombre del equipo por DNS, y en macOS puede tardar mucho.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
     def service_actions(self):
         # Si la partida ya no existe, el servidor tampoco.

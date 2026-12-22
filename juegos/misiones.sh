@@ -236,7 +236,7 @@ chmod +x rotar.sh"
 find logs -type f -mtime +30 -exec mv {} archivo/ \\;"
   "awk 'BEGIN {RS = \"\"} /estado: caido/ {print \$2}' servidores.txt > caidos.txt"
   "cat > repetir.sh << 'FIN'
-#!/bin/bash
+#!/usr/bin/env bash
 n=1 m=0
 while getopts n:m op; do
   case \$op in
