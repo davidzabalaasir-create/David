@@ -165,4 +165,5 @@ jugar_aventura() {
   echo "El canal enmudece. El servidor vuelve a ser solo un servidor. Por ahora."
   if (( p > $(leer_punto aventura) )); then bien "¡Nuevo récord!"; fi
   guardar_max aventura "$p"
+  anotar_racha
 }

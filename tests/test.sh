@@ -29,17 +29,6 @@ for f in "$GB_RAIZ"/{gamebash.sh,lib/*,juegos/*.sh,tests/*.sh}; do prueba "sinta
 
 # --- Misiones: sin resolver falla, con la solución pasa ---
 source "$GB_RAIZ/juegos/misiones.sh"
-SOL=(''
-  "grep -E '\" 5[0-9]{2} ' acceso.log | cut -d' ' -f1 | sort -u > ips.txt"
-  "awk -F, 'NR>1 {t[\$1]+=\$3*\$4} END {for (r in t) print r, t[r]}' ventas.csv > totales.txt"
-  "sed -e '/^\\[servidor\\]/,/^\\[/ s/^puerto=.*/puerto=9090/' -e '/^#/d' config.ini > n && mv n config.ini"
-  "find datos -type f -name '*.tmp' -size +10k -print0 | xargs -0 rm"
-  'sort historial.txt | uniq -c | sort -rn | head -3 > top3.txt'
-  "find web -type d -exec chmod 755 {} +; find web -type f ! -name '*.sh' -exec chmod 644 {} +; find web -name '*.sh' -exec chmod 750 {} +"
-  'ln -sfn versiones/v2 actual; find enlaces -type l ! -exec test -e {} \; -exec rm {} \;'
-  'kill -9 $(sed 1d "$GB_ESTADO/procesos"); sleep 0.3'
-  "tar -czf copia.tar.gz --exclude=node_modules --exclude='*.log' proyecto"
-  "printf '%s\n' '#!/bin/bash' '[ \$# -eq 0 ] && exit 2' 'find \"\$1\" -type f -name \"*.txt\" | wc -l' > contar.sh; chmod +x contar.sh")
 MAL=(''
   "grep 50 acceso.log | cut -d' ' -f1 | sort -u > ips.txt"
   "echo 'norte 1' > totales.txt"
@@ -50,7 +39,17 @@ MAL=(''
   'ln -sfn versiones/v2 actual; rm enlaces/*'
   'kill $(cat "$GB_ESTADO/procesos"); sleep 0.3'
   'tar -czf copia.tar.gz proyecto'
-  "printf '%s\n' '#!/bin/bash' '[ \$# -eq 0 ] && exit 2' 'echo 3' > contar.sh; chmod +x contar.sh")
+  "printf '%s\n' '#!/bin/bash' '[ \$# -eq 0 ] && exit 2' 'echo 3' > contar.sh; chmod +x contar.sh"
+  'ls datos/* > corruptos.txt'
+  'paste -d" " <(cut -d" " -f2 empleados.txt) <(cut -d" " -f2 salarios.txt) > nomina.txt'
+  'bash programa.sh > salida.txt 2>&1; echo 0 > codigo.txt; : > errores.txt'
+  'for f in fotos/*; do mv "$f" "${f// /_}"; done'
+  'rm fotos/IMG_002.jpg'
+  "printf '%s\n' '#!/bin/bash' '[ -f \"\$1\" ] || exit 1' 'mv \"\$1\" \"\$1.1\"; : > \"\$1\"' > rotar.sh; chmod +x rotar.sh")
+# La solución pública usa pkill, que alcanzaría a otra partida abierta.
+SOLUCIONES[8]='kill -9 $(sed 1d "$GB_ESTADO/procesos"); sleep 0.3'
+prueba "todas las misiones tienen textos" 0 test \
+  "${#NOMBRES[@]} ${#TEXTOS[@]} ${#PISTAS_A[@]} ${#PISTAS_B[@]} ${#SOLUCIONES[@]} ${#LECCIONES[@]}" = '17 17 17 17 17 17'
 export GB_JUEGO=misiones GB_MISION
 for ((GB_MISION = 1; GB_MISION <= TOTAL_MISIONES; GB_MISION++)); do
   crear_partida
@@ -60,7 +59,7 @@ for ((GB_MISION = 1; GB_MISION <= TOTAL_MISIONES; GB_MISION++)); do
   prueba "misión $GB_MISION mal resuelta" 1 accion comprobar
   prueba "misión $GB_MISION reiniciar" 0 accion reiniciar
   prueba "misión $GB_MISION tras reiniciar" 1 accion comprobar
-  en_juego "${SOL[GB_MISION]}"
+  en_juego "${SOLUCIONES[GB_MISION]}"
   prueba "misión $GB_MISION resuelta" 10 accion comprobar
   prueba "misión $GB_MISION da 100 puntos" 0 test "$(leer_estado resultado)" = 100
   mapfile -t pids < <(cat "$GB_ESTADO/procesos" 2> /dev/null)
@@ -88,6 +87,31 @@ done
 prueba "quiz: partida completa" 0 jugar_quiz < <(yes a | head -10)
 cp "$TMPDIR/salida" "$TMPDIR/quiz"
 prueba "quiz: muestra el resultado" 0 grep -q 'Resultado: ' "$TMPDIR/quiz"
+
+# Repaso espaciado: acertar aleja la pregunta y fallar la trae de vuelta.
+rm -rf "$GB_DATOS"
+GB_HOY=100
+anotar_respuesta 3 1
+prueba "repaso: el 1.er acierto vuelve en 1 día" 0 test "$(leer_punto repaso.3.dia)" = 101
+GB_HOY=101
+clasificar_preguntas
+prueba "repaso: pendiente al llegar el día" 0 test "${PENDIENTES[*]}" = 3
+anotar_respuesta 3 1
+prueba "repaso: el 2.º acierto vuelve en 3 días" 0 test "$(leer_punto repaso.3.dia)" = 104
+anotar_respuesta 3 0
+prueba "repaso: el fallo vuelve hoy a la caja 1" 0 test "$(leer_punto repaso.3.dia) $(leer_punto repaso.3.caja)" = '101 1'
+
+# Racha: sube en días seguidos y se pierde al saltarse uno.
+anotar_racha; anotar_racha
+prueba "racha: un día" 0 test "$(leer_racha)" = 1
+GB_HOY=102; anotar_racha
+prueba "racha: dos días" 0 test "$(leer_racha)" = 2
+GB_HOY=104
+prueba "racha: perdida" 0 test "$(leer_racha)" = 0
+anotar_racha
+prueba "racha: vuelve a empezar" 0 test "$(leer_racha)" = 1
+unset GB_HOY
+prueba "hoy: día local" 0 test "$(TZ=UTC hoy)" = "$(($(date +%s) / 86400))"
 
 # --- Contrarreloj ---
 source "$GB_RAIZ/juegos/contrarreloj.sh"
@@ -149,6 +173,7 @@ echo 'aventura $(touch /tmp/no)' >> "$GB_DATOS/puntos"
 prueba "ignora valores corruptos" 0 test "$(leer_punto aventura)" = 0
 prueba "--help" 0 bash "$GB_RAIZ/gamebash.sh" --help
 prueba "juego desconocido" 2 bash "$GB_RAIZ/gamebash.sh" ajedrez
+prueba "puntos" 0 bash "$GB_RAIZ/gamebash.sh" puntos
 prueba "misión inexistente" 2 bash "$GB_RAIZ/gamebash.sh" --permitir-root misiones 99
 if (( EUID == 0 )); then prueba "rechaza root" 1 bash "$GB_RAIZ/gamebash.sh" aventura; fi
 

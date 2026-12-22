@@ -1,6 +1,7 @@
 # shellcheck shell=bash disable=SC2016
 # Quiz. Cada pregunta ocupa 6 elementos: enunciado, respuesta correcta,
 # tres incorrectas y explicación. Las opciones se barajan al mostrarlas.
+# El progreso se guarda por posición: añade preguntas nuevas solo al final.
 
 PREGUNTAS=(
 '¿Qué hace "set -o pipefail"?' 'La tubería falla si falla cualquiera de sus comandos' 'Detiene el script ante cualquier error' 'Oculta los errores de la tubería' 'Ejecuta la tubería en segundo plano' 'Sin pipefail, el código de salida es solo el del último comando.'
@@ -36,41 +37,87 @@ PREGUNTAS=(
 )
 PREGUNTAS_POR_PARTIDA=10
 
+
+# --- Repaso espaciado (método Leitner) ---
+# Cada acierto sube la pregunta de caja y tarda más en volver; un fallo la
+# devuelve a la caja 1. Se guarda la caja y el día en que toca repasarla.
+ESPERAS=(0 1 3 7 14 30)
+
+anotar_respuesta() { # PREGUNTA ACERTADA(1/0)
+  local caja
+  caja=$(leer_punto "repaso.$1.caja")
+  if (( $2 )); then caja=$((caja < 5 ? caja + 1 : 5)); else caja=1; fi
+  guardar "repaso.$1.caja" "$caja"
+  guardar "repaso.$1.dia" $(($(hoy) + ($2 ? ESPERAS[caja] : 0)))
+}
+
+# Llena PENDIENTES, NUEVAS y ADELANTADAS (vistas, pero aún no toca repasarlas).
+clasificar_preguntas() {
+  local i dia total=$((${#PREGUNTAS[@]} / 6))
+  dia=$(hoy)
+  PENDIENTES=() NUEVAS=() ADELANTADAS=()
+  for ((i = 0; i < total; i++)); do
+    if (( $(leer_punto "repaso.$i.caja") == 0 )); then NUEVAS+=("$i")
+    elif (( $(leer_punto "repaso.$i.dia") <= dia )); then PENDIENTES+=("$i")
+    else ADELANTADAS+=("$i"); fi
+  done
+}
+
+# Muestra una pregunta y deja 1 o 0 en ACIERTO. Devuelve 1 si el jugador sale.
+preguntar() { # PREGUNTA ETIQUETA
+  local b=$(($1 * 6)) resp opciones
+  barajar "${PREGUNTAS[@]:b + 1:4}"
+  opciones=("${BARAJADO[@]}")
+  printf '\n%s%s %s%s\n' "$NEGRITA" "$2" "${PREGUNTAS[b]}" "$FIN"
+  printf '  a) %s\n  b) %s\n  c) %s\n  d) %s\n' "${opciones[@]}"
+  while true; do
+    read -r -p 'Respuesta (a-d): ' resp || { echo; return 1; }
+    case ${resp,,} in
+      a) resp=0 ;; b) resp=1 ;; c) resp=2 ;; d) resp=3 ;;
+      q) return 1 ;;
+      *) mal "Escribe a, b, c o d."; continue ;;
+    esac
+    break
+  done
+  if [[ ${opciones[resp]} == "${PREGUNTAS[b + 1]}" ]]; then
+    ACIERTO=1
+    bien "¡Correcto!"
+  else
+    ACIERTO=0
+    mal "Era: ${PREGUNTAS[b + 1]}"
+  fi
+  printf '  %s\n' "${PREGUNTAS[b + 5]}"
+}
+
 jugar_quiz() {
-  local total=$((${#PREGUNTAS[@]} / 6)) indices=() i n b resp correcta opciones puntos=0
-  for ((i = 0; i < total; i++)); do indices+=("$i"); done
-  barajar "${indices[@]}"
-  indices=("${BARAJADO[@]:0:PREGUNTAS_POR_PARTIDA}")
+  local indices=() cola=() i n=0 puntos=0
+  # Primero lo que toca repasar, luego lo nuevo y, si falta, lo ya aprendido.
+  clasificar_preguntas
+  barajar "${PENDIENTES[@]}"; indices+=("${BARAJADO[@]}")
+  barajar "${NUEVAS[@]}"; indices+=("${BARAJADO[@]}")
+  barajar "${ADELANTADAS[@]}"; indices+=("${BARAJADO[@]}")
+  indices=("${indices[@]:0:PREGUNTAS_POR_PARTIDA}")
 
   titulo "Quiz de comandos"
   echo "$PREGUNTAS_POR_PARTIDA preguntas, 10 puntos cada una. Escribe q para salir."
-  n=0
+  echo "Para repasar hoy: ${#PENDIENTES[@]} · Nuevas: ${#NUEVAS[@]}"
   for i in "${indices[@]}"; do
-    b=$((i * 6))
     n=$((n + 1))
-    correcta=${PREGUNTAS[b + 1]}
-    barajar "${PREGUNTAS[@]:b + 1:4}"
-    opciones=("${BARAJADO[@]}")
-    printf '\n%s%d. %s%s\n' "$NEGRITA" "$n" "${PREGUNTAS[b]}" "$FIN"
-    printf '  a) %s\n  b) %s\n  c) %s\n  d) %s\n' "${opciones[@]}"
-    while true; do
-      read -r -p 'Respuesta (a-d): ' resp || { echo; return 0; }
-      case ${resp,,} in
-        a) resp=0 ;; b) resp=1 ;; c) resp=2 ;; d) resp=3 ;;
-        q) aviso "Quiz abandonado."; return 0 ;;
-        *) mal "Escribe a, b, c o d."; continue ;;
-      esac
-      break
-    done
-    if [[ ${opciones[resp]} == "$correcta" ]]; then
-      bien "¡Correcto!"
-      puntos=$((puntos + 10))
-    else
-      mal "Era: $correcta"
-    fi
-    printf '  %s\n' "${PREGUNTAS[b + 5]}"
+    preguntar "$i" "$n." || { aviso "Quiz abandonado."; return 0; }
+    # Acertar antes de tiempo no alarga la espera: aún no demuestra memoria.
+    if (( ! ACIERTO )) || [[ " ${ADELANTADAS[*]} " != *" $i "* ]]; then anotar_respuesta "$i" "$ACIERTO"; fi
+    if (( ACIERTO )); then puntos=$((puntos + 10)); else cola+=("$i"); fi
   done
   titulo "Resultado: $puntos/100"
   if (( puntos > $(leer_punto quiz) )); then bien "¡Nuevo récord!"; fi
   guardar_max quiz "$puntos"
+  anotar_racha
+
+  if (( ${#cola[@]} )); then aviso "Ahora, tus fallos otra vez hasta que los aciertes (sin puntos)."; fi
+  while (( ${#cola[@]} )); do
+    i=${cola[0]}
+    cola=("${cola[@]:1}")
+    preguntar "$i" "Repaso:" || { aviso "Los fallos que quedan volverán en el próximo quiz."; return 0; }
+    if (( ACIERTO )); then anotar_respuesta "$i" 1; else cola+=("$i"); fi
+  done
 }
