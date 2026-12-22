@@ -667,7 +667,8 @@ comprobar_10() {
 
 comprobar_11() {
   existe corruptos.txt || return 1
-  [[ $(normal corruptos.txt | sort) == "$(< "$GB_ESTADO/esperado")" ]] || fallo "corruptos.txt no es correcto."
+  # El sha256sum de Ubuntu 26.04 (uutils) pone comillas a los nombres con espacios.
+  [[ $(normal corruptos.txt | sed "s/^'\(.*\)'\$/\1/" | sort) == "$(< "$GB_ESTADO/esperado")" ]] || fallo "corruptos.txt no es correcto."
 }
 comprobar_12() {
   existe nomina.txt || return 1
