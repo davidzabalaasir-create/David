@@ -1,46 +1,67 @@
 # David
 
-## gamebash
+## BashGames
 
-Mini juegos para practicar comandos de Linux en una terminal real: desde cero hasta nivel avanzado.
+Mini juegos para aprender Linux en una terminal de verdad: desde cero hasta nivel avanzado.
 
 ```bash
-./gamebash.sh
+./bashgames.sh
 ```
 
-| Juego | Comando | En qué consiste |
-|---|---|---|
-| Primeros pasos | `./gamebash.sh inicio [N]` | 10 niveles guiados para empezar desde cero |
-| Misiones | `./gamebash.sh misiones [N]` | 28 retos: grep, awk, sed, find, permisos, procesos, tar, inodos, scripts, redes y API... |
-| Taller | `./gamebash.sh taller [N]` | 8 scripts con errores clásicos que tienes que arreglar |
-| Quiz | `./gamebash.sh quiz` | 10 preguntas de un banco de 90, con repaso espaciado |
-| Contrarreloj | `./gamebash.sh contrarreloj` | 8 retos de una línea de un banco de 24, 45 segundos cada uno |
-| Aventura | `./gamebash.sh aventura` | *El servidor fantasma*: 10 capítulos de investigación, con guardado |
-| Examen | `./gamebash.sh examen` | Simulacro de 30 minutos sin pistas, con nota y lista de repaso |
-| Sesión diaria | `./gamebash.sh diario` | 5 preguntas y 3 retos, para jugar un rato cada día |
+| | Juego | Comando | En qué consiste |
+|---|---|---|---|
+| **Aprender** | Primeros pasos | `inicio [N]` | 10 niveles guiados para empezar desde cero |
+| | Misiones | `misiones [N]` | 28 retos: grep, awk, sed, find, procesos, tar, scripts, redes y API... |
+| | Permisos especiales | `permisos [N]` | 8 misiones de SUID, SGID, sticky bit y umask |
+| | Git | `git [N]` | 8 misiones: ramas, conflictos, reflog, revert, bisect, stash... |
+| | Taller | `taller [N]` | 8 scripts con errores clásicos que tienes que arreglar |
+| **Jugar** | Quiz | `quiz` | 10 preguntas de un banco de 100, con repaso espaciado |
+| | Contrarreloj | `contrarreloj` | 8 retos de una línea de un banco de 24, 45 segundos cada uno |
+| | El servidor fantasma | `aventura 1` | 10 capítulos de investigación, con guardado |
+| | El faro apagado | `aventura 2` | 6 capítulos de redes y scripts, con guardado |
+| | Duelo | `duelo` | Dos personas por turnos, con los mismos retos |
+| **Progreso** | Sesión diaria | `diario` | 5 preguntas y 3 retos, para jugar un rato cada día |
+| | Examen | `examen` | Simulacro de 30 minutos sin ayudas, con nota y lista de repaso |
+| | Progreso y logros | `puntos` | Tu rango, racha, récords y logros |
+| | Chuleta | `chuleta [palabra]` | Las soluciones e ideas de lo que ya has resuelto |
+| | Diccionario | `comandos [palabra]` | Qué hace cada comando |
+| **Crear** | Tus misiones | `mias` | Crea, prueba y comparte tus propias misiones |
 
-`./gamebash.sh puntos` muestra tu rango, tu racha, tus récords y tus logros. `./gamebash.sh chuleta [palabra]` muestra tus apuntes. En el menú, Enter te lleva al siguiente paso recomendado.
+Cada comando va detrás de `./bashgames.sh`, por ejemplo `./bashgames.sh git 3`. En el menú, Enter te lleva al siguiente paso recomendado.
 
 ### Cómo te ayuda a aprender
 
+- **Comandos explicados:** cada nivel empieza con una lista de los comandos que te servirán y qué hace cada uno.
 - **Practicas de verdad:** las misiones validan el resultado, así que vale cualquier solución correcta.
 - **Lección tras cada misión:** una solución de referencia y la idea clave.
-- **Chuleta propia:** reúne las soluciones e ideas de lo que ya has resuelto, y puedes buscar en ella.
-- **Repaso espaciado:** cada pregunta acertada vuelve al cabo de 1, 3, 7, 14 y 30 días; las falladas, el mismo día. Las misiones y el taller también vuelven, con datos nuevos.
+- **Repaso espaciado:** cada pregunta acertada vuelve al cabo de 1, 3, 7, 14 y 30 días; las falladas, el mismo día. Las misiones también vuelven, con datos nuevos.
 
 ### Órdenes
 
-Dentro de las misiones, el taller y la aventura tienes estas órdenes: `mision` (repite el enunciado), `pista` (-20 puntos) y `abandonar`. En las misiones y el taller, además, `comprobar` y `reiniciar`; en la aventura, `resolver <clave>`.
+Dentro de una partida: `mision` (repite el enunciado), `comandos` (la lista explicada), `pista` (-20 puntos) y `abandonar`. En las misiones y el taller, además, `comprobar` y `reiniciar`; en las aventuras, `resolver <clave>`.
+
+### Crea tus misiones
+
+```bash
+./bashgames.sh mias nueva mis-gatos    # crea un ejemplo que ya funciona
+./bashgames.sh mias probar mis-gatos   # comprueba que tiene solución
+./bashgames.sh mias mis-gatos          # juégala
+./bashgames.sh mias instalar ARCHIVO   # añade la de otra persona
+```
+
+El ejemplo explica cada parte. Las misiones de Git y de permisos (`paquetes/`) usan el mismo formato.
 
 ### Seguridad
 
 **No es un entorno aislado:** los comandos se ejecutan de verdad, con tus permisos. Cada partida usa una carpeta temporal que se borra al salir; no trabajes fuera de ella. Por eso el juego no arranca como root (salvo con `--permitir-root`; el quiz sí funciona).
 
+**Una misión de otra persona es un programa:** léela antes de instalarla. `mias instalar` te la enseña y pide confirmación.
+
 ### Requisitos
 
-Linux o WSL con Bash 4 o superior y las herramientas habituales. Las misiones de red (23 a 27) necesitan además `python3`, `curl` y `ss` o `lsof`; usan un servidor que solo escucha en tu equipo. En macOS harían falta un Bash más reciente y GNU coreutils; no está probado.
+Linux o WSL con Bash 4 o superior y las herramientas habituales. Las misiones de Git necesitan `git`. Las de red (23 a 27) y *El faro apagado* necesitan `python3`, `curl` y `ss` o `lsof`; usan servidores que solo escuchan en tu equipo. En macOS harían falta un Bash más reciente y GNU coreutils; no está probado.
 
-El progreso se guarda en `~/.local/share/gamebash/`.
+El progreso y tus misiones se guardan en `~/.local/share/bashgames/`. Si jugabas cuando se llamaba gamebash, tu progreso se copia solo la primera vez.
 
 ### Pruebas
 

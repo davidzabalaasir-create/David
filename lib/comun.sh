@@ -1,30 +1,26 @@
 # shellcheck shell=bash
 # Funciones compartidas por todos los juegos.
 
-if [[ -t 1 && -z ${NO_COLOR:-} ]]; then
-  ROJO=$'\e[31m' VERDE=$'\e[32m' AMARILLO=$'\e[33m' CIAN=$'\e[36m' NEGRITA=$'\e[1m' FIN=$'\e[0m'
-else
-  ROJO='' VERDE='' AMARILLO='' CIAN='' NEGRITA='' FIN=''
-fi
-
-titulo() { printf '\n%s%s== %s ==%s\n\n' "$NEGRITA" "$CIAN" "$1" "$FIN"; }
-bien()   { printf '%s✔ %s%s\n' "$VERDE" "$1" "$FIN"; }
-mal()    { printf '%s✘ %s%s\n' "$ROJO" "$1" "$FIN"; }
-aviso()  { printf '%s%s%s\n' "$AMARILLO" "$1" "$FIN"; }
+# shellcheck source=lib/ui.sh
+source "$GB_RAIZ/lib/ui.sh"
+# shellcheck source=lib/comandos.sh
+source "$GB_RAIZ/lib/comandos.sh"
 
 # --- Puntuación: líneas "clave valor", leídas siempre como texto ---
 
-leer_punto() {
+# punto CLAVE: deja el valor en REPLY (0 si no existe), sin abrir otro proceso.
+punto() {
   local datos='' valor
+  REPLY=0
   # Se busca en el texto completo: es mucho más rápido que ir línea a línea.
   if [[ -f $GB_DATOS/puntos ]]; then datos=$'\n'$(< "$GB_DATOS/puntos")$'\n'; fi
   if [[ $datos == *$'\n'"$1 "* ]]; then
     valor=${datos#*$'\n'"$1 "}
     valor=${valor%%$'\n'*}
-    if [[ $valor =~ ^[0-9]{1,6}$ ]]; then echo "$((10#$valor))"; return; fi
+    if [[ $valor =~ ^[0-9]{1,6}$ ]]; then REPLY=$((10#$valor)); fi
   fi
-  echo 0
 }
+leer_punto() { local REPLY; punto "$1"; echo "$REPLY"; }
 
 guardar() {
   local clave=$1 valor=$2 k v nuevo
@@ -75,7 +71,7 @@ leer_racha() {
 
 crear_partida() {
   terminar_partida
-  GB_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gamebash.XXXXXX") || exit 1
+  GB_TMP=$(mktemp -d "${TMPDIR:-/tmp}/bashgames.XXXXXX") || exit 1
   GB_DIR=$GB_TMP/juego
   GB_ESTADO=$GB_TMP/estado
   mkdir "$GB_DIR" "$GB_ESTADO"
@@ -109,7 +105,7 @@ matar_procesos() {
 }
 
 terminar_partida() {
-  [[ -n ${GB_TMP:-} && $GB_TMP == */gamebash.* && -d $GB_TMP ]] || return 0
+  [[ -n ${GB_TMP:-} && $GB_TMP == */bashgames.* && -d $GB_TMP ]] || return 0
   matar_procesos
   chmod -R u+rwx "$GB_TMP" 2> /dev/null
   rm -rf -- "$GB_TMP"
@@ -197,6 +193,18 @@ nivel_pendiente() { # CLAVE TOTAL
   done
 }
 
+AVISO_REAL='Los comandos se ejecutan de verdad, con tus permisos. No salgas de la carpeta del juego.'
+
+# contar_hechos CLAVE TOTAL: deja en HECHOS los niveles completados y en PUNTOS su suma.
+contar_hechos() {
+  local n
+  HECHOS=0 PUNTOS=0
+  for ((n = 1; n <= $2; n++)); do
+    punto "$1.$n"
+    HECHOS=$((HECHOS + (REPLY > 0))) PUNTOS=$((PUNTOS + REPLY))
+  done
+}
+
 # Menú de niveles: TÍTULO CLAVE TOTAL ARRAY_DE_NOMBRES FUNCIÓN [NIVEL]
 elegir_nivel() {
   local n p op siguiente total=$3 nombre fn=$5 marca
@@ -208,21 +216,29 @@ elegir_nivel() {
     "$fn" "$6"
     return
   fi
+  # shellcheck disable=SC2034
+  PAUSAR=0 # cada nivel ya hace su pausa
   while true; do
+    limpiar
     titulo "$1"
     siguiente=$(nivel_pendiente "$2" "$total")
+    contar_hechos "$2" "$total"
+    printf '  %s %d/%d\n\n' "$(barra "$HECHOS" "$total" 30)" "$HECHOS" "$total"
     for ((n = 1; n <= total; n++)); do
       nombre="$4[n]"
-      p=$(leer_punto "$2.$n")
+      punto "$2.$n"
+      p=$REPLY
       if ((p > 0)); then
         marca=''
-        if [[ $2 != inicio ]] && toca_repasar "$2.$n"; then marca=" ↻ toca repasar"; fi
-        printf '%s%2d) %s [%d]%s%s\n' "$VERDE" "$n" "${!nombre}" "$p" "$marca" "$FIN"
+        if [[ $2 != inicio ]] && toca_repasar "$2.$n"; then marca="  $AMARILLO↻ toca repasar"; fi
+        printf '  %s%s%s %2d  %s%s%s\n' "$AMARILLO" "$(estrellas "$p")" "$FIN" "$n" "${!nombre}" "$marca" "$FIN"
+      elif [[ $n == "$siguiente" ]]; then
+        printf '  %s →  %2d  %s%s\n' "$NEGRITA$VERDE" "$n" "${!nombre}" "$FIN"
       else
-        printf '%2d) %s\n' "$n" "${!nombre}"
+        printf '  %s ·  %s%2d  %s\n' "$GRIS" "$FIN" "$n" "${!nombre}"
       fi
     done
-    echo ' 0) Volver'
+    printf '\n       0  Volver\n\n%s%s%s\n\n' "$GRIS" "$AVISO_REAL" "$FIN"
     read -r -p "Elige${siguiente:+ [Enter = $siguiente]}: " op || { echo; return 0; }
     op=${op:-${siguiente:-0}}
     if [[ $op == 0 ]]; then return 0; fi
@@ -231,6 +247,7 @@ elegir_nivel() {
     else
       mal "Opción no válida."
     fi
+    pausa
   done
 }
 

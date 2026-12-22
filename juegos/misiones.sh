@@ -1,6 +1,8 @@
 # shellcheck shell=bash
 # Misiones. Cada una tiene preparar_N (crea los datos), comprobar_N (valida el
 # resultado, no el comando), texto, dos pistas, solución y lección.
+# shellcheck source=lib/red.sh
+source "$GB_RAIZ/lib/red.sh"
 
 TOTAL_MISIONES=28
 NOMBRES=(''
@@ -521,27 +523,7 @@ preparar_22() { :; }
 # Las misiones 23 a 27 usan un servidor local y estas herramientas.
 disponible_mision() {
   if (($1 < 23 || $1 > 27)); then return 0; fi
-  command -v python3 > /dev/null && command -v curl > /dev/null &&
-    { command -v ss > /dev/null || command -v lsof > /dev/null; }
-}
-
-# servir NOMBRE [RUTAS_JSON] [PÁGINAS_JSON]: lo lanza y deja su puerto en PUERTO.
-servir() {
-  local base=$GB_ESTADO/red.$1 i
-  rm -f "$base.puerto"
-  RED_CLAVE=k$RANDOM$RANDOM RED_FICHA=$RANDOM$RANDOM RED_CODIGO=C$RANDOM
-  printf '{"clave": "%s", "ficha": "%s", "codigo": "%s", "rutas": {%s}, "paginas": {%s}}\n' \
-    "$RED_CLAVE" "$RED_FICHA" "$RED_CODIGO" "${2:-}" "${3:-}" > "$base.json"
-  lanzar_orden python3 -I "$GB_RAIZ/lib/servidor.py" "$1" "$base"
-  for ((i = 0; i < 100; i++)); do
-    if [[ -s $base.puerto ]]; then
-      PUERTO=$(< "$base.puerto")
-      return 0
-    fi
-    sleep 0.1
-  done
-  mal "El servidor de la misión no ha arrancado."
-  return 1
+  disponible_red
 }
 servir_url() { servir api "$@" && echo "http://127.0.0.1:$PUERTO" > url.txt; }
 
@@ -807,8 +789,10 @@ comprobar_28() { igual sospechosas.txt; }
 accion_mision() {
   titulo "Misión $GB_MISION: ${NOMBRES[GB_MISION]}"
   printf '%s\n\n' "${TEXTOS[GB_MISION]}"
-  aviso "Órdenes: mision · pista · comprobar · reiniciar · abandonar"
+  accion_comandos
+  aviso "Órdenes: mision · comandos · pista · comprobar · reiniciar · abandonar"
 }
+accion_comandos() { explicar_comandos "${SOLUCIONES[GB_MISION]}"; }
 accion_pista() { dar_pista "${PISTAS_A[GB_MISION]}" "${PISTAS_B[GB_MISION]}"; }
 accion_comprobar() {
   "comprobar_$GB_MISION" || return 1
@@ -839,7 +823,7 @@ jugar_mision() {
   terminar_partida
   (( p > 0 )) || { aviso "Misión sin completar."; return 1; }
   completar_nivel "mision.$1" "$p"
-  bien "¡Misión $1 completada! +$p puntos"
+  bien "¡Misión $1 completada! +$p puntos  $(estrellas "$p")"
   printf '\nUna solución:\n'
   mostrar_apunte "${NOMBRES[$1]}" "${SOLUCIONES[$1]}" "${LECCIONES[$1]}"
 }

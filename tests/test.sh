@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pruebas de gamebash: bash tests/test.sh
+# Pruebas de BashGames: bash tests/test.sh
 # shellcheck disable=SC2016,SC1091,SC2034
 
 GB_RAIZ=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -25,7 +25,7 @@ prueba() { # prueba DESCRIPCIÓN CÓDIGO_ESPERADO COMANDO...
 accion() { bash "$GB_RAIZ/lib/accion.sh" "$@"; }
 en_juego() { (cd "$GB_DIR" && bash -c "$1"); }
 
-for f in "$GB_RAIZ"/{gamebash.sh,lib/*.sh,lib/shell.rc,juegos/*.sh,tests/*.sh}; do prueba "sintaxis de $f" 0 bash -n "$f"; done
+for f in "$GB_RAIZ"/{bashgames.sh,lib/*.sh,lib/shell.rc,juegos/*.sh,tests/*.sh,paquetes/*/*.sh}; do prueba "sintaxis de $f" 0 bash -n "$f"; done
 
 # --- Misiones: sin resolver falla, con la solución pasa ---
 source "$GB_RAIZ/juegos/misiones.sh"
@@ -135,9 +135,9 @@ prueba "dos pistas dejan 60 puntos" 0 test "$(puntos_con_pistas)" = 60
 
 # --- Quiz ---
 source "$GB_RAIZ/juegos/quiz.sh"
-prueba "quiz: 90 preguntas de 6 elementos" 0 test "${#PREGUNTAS[@]}" = 540
+prueba "quiz: 100 preguntas de 6 elementos" 0 test "${#PREGUNTAS[@]}" = 600
 prueba "quiz: enunciados sin repetir" 0 test \
-  "$(for ((i = 0; i < ${#PREGUNTAS[@]}; i += 6)); do echo "${PREGUNTAS[i]}"; done | sort -u | grep -c .)" = 90
+  "$(for ((i = 0; i < ${#PREGUNTAS[@]}; i += 6)); do echo "${PREGUNTAS[i]}"; done | sort -u | grep -c .)" = 100
 for ((i = 0; i < ${#PREGUNTAS[@]}; i += 6)); do
   distintas=$(printf '%s\n' "${PREGUNTAS[@]:i + 1:4}" | sort -u | grep -c .)
   prueba "quiz: opciones de «${PREGUNTAS[i]}»" 0 test "$distintas" = 4
@@ -250,25 +250,181 @@ for ((c = 1; c <= TOTAL_CAPITULOS; c++)); do
 done
 prueba "aventura: 1000 puntos" 0 test "$(leer_estado resultado)" = 1000
 
+# --- Segunda aventura ---
+source "$GB_RAIZ/juegos/aventura2.sh"
+if disponible_red; then
+  GB_JUEGO=aventura2
+  crear_partida
+  (cd "$GB_DIR" && preparar_aventura)
+  mapfile -t pids < "$GB_ESTADO/procesos"
+  U='U=http://127.0.0.1:$(cat "$GB_ESTADO/clave.1"); '
+  CURL_REAL=(''
+    'lsof -nP -a -p "$(sed -n 2p "$GB_ESTADO/procesos")" -iTCP -sTCP:LISTEN | sed -n "2s/.*:\([0-9]*\) .*/\1/p"'
+    "$U"'curl -sI "$U/bitacora" | tr -d "\r" | sed -n "s/^X-Farero: //p"'
+    "$U"'for i in $(seq 60); do curl -sf "$U/sala/$i"; done | sed "s/.*: //"'
+    "$U"'p=1; while d=$(curl -s "$U/mareas?pagina=$p"); [ -n "$d" ]; do echo "$d"; p=$((p + 1)); done | sort -t, -k2,2n | tail -n 1 | cut -d, -f1'
+    "$U"'for pin in {a..d}{00..99}; do curl -sf "$U/puerta?pin=$pin" > /dev/null && echo "$pin" && break; done'
+    "$U"'curl -s -H "Content-Type: application/json" -d "{\"farero\": \"$(cat "$GB_ESTADO/clave.2")\", \"palabra\": \"$(cat "$GB_ESTADO/clave.3")\", \"pin\": \"$(cat "$GB_ESTADO/clave.5")\"}" "$U/encender" | sed "s/.*: //"')
+  for ((c = 1; c <= TOTAL_CAPITULOS; c++)); do
+    prueba "faro $c: clave falsa" 1 accion resolver nada
+    prueba "faro $c: resuelto" $((c == TOTAL_CAPITULOS ? 10 : 0)) accion resolver "$(en_juego "${CURL_REAL[c]}")"
+    if ((c == 2)); then
+      kill "${pids[1]}"; sleep 0.3
+      prueba "faro: avisa de que lo ha vuelto a arrancar" 0 test "$(accion mision | grep -c 'vuelto a arrancar')" = 1
+      prueba "faro: responde en el mismo puerto" 0 en_juego "$U"'curl -sf "$U/"'
+      mapfile -t pids < "$GB_ESTADO/procesos"
+    fi
+  done
+  prueba "faro: 600 puntos" 0 test "$(leer_estado resultado)" = 600
+  prueba "faro: guarda su propio avance" 0 test "$(leer_punto aventura2.capitulo)" = 6
+  prueba "faro: rechaza datos falsos" 0 en_juego "$U"'curl -s -H "Content-Type: application/json" -d "{}" "$U/encender" | grep -q "no son correctos"'
+  terminar_partida; sleep 0.1
+  for pid in "${pids[@]}"; do prueba "faro: sin proceso $pid" 1 vivo "$pid"; done
+else
+  echo "Omitida la segunda aventura: faltan herramientas"
+fi
+
+# --- Paquetes: Git y permisos especiales ---
+source "$GB_RAIZ/juegos/paquete.sh"
+declare -A MAL_PAQUETE=(
+  [git/01]='cd proyecto; git init -q; git add .; git commit -qm todo; echo secreto.env > .gitignore; git add .; git commit -qm tarde'
+  [git/02]='cd proyecto; git branch arreglo; sed -i s/erorr/error/ app.txt; git commit -qam directo'
+  [git/03]='cd proyecto; git merge -q tema; git add .; git commit -qm "con marcas"'
+  [git/04]='cd proyecto; git reset -q --hard "HEAD@{2}"'
+  [git/05]='cd proyecto; git reset -q --hard HEAD~3'
+  [git/06]='cd proyecto; git rev-parse HEAD > ../culpable.txt'
+  [git/07]='cd proyecto; git merge -q experimento'
+  [git/08]='cd proyecto; sed -i s/80800/8080/ app.txt; git commit -qam todo'
+  [permisos/01]="printf '%s\n' 4755 2775 1777 4744 2751 3771 > octal.txt"
+  [permisos/02]='chmod 777 buzon'
+  [permisos/03]='chmod -R 2770 equipo'
+  [permisos/04]='find sistema -type f -perm /6000 > suid.txt'
+  [permisos/05]='chmod 755 lanzador; chmod 777 publica'
+  [permisos/06]='find sistema -type f -perm /6000 -exec chmod ug-s {} +'
+  [permisos/07]="printf '%s\n' '#!/bin/bash' 'echo \"clave secreta\" > \"\$1\"' > guardar.sh"
+  [permisos/08]='find servidor -type d -perm -0002 > abiertas.txt; chmod +t servidor/cache')
+export GB_JUEGO=paquete GB_ARCHIVO
+# Una configuración de Git personal hostil no debe afectar a las misiones.
+export HOME_REAL=$HOME HOME=$TMPDIR/casa
+mkdir -p "$HOME"
+printf '[commit]\n\tgpgsign = true\n[init]\n\tdefaultBranch = otra\n[core]\n\thooksPath = /no\n' > "$HOME/.gitconfig"
+en_paquete() { (cargar_mision "$GB_ARCHIVO" && cd "$GB_DIR" && bash -c "$1") > /dev/null 2>&1; }
+prueba "hay 8 misiones de Git y 8 de permisos" 0 test "$TOTAL_GIT $TOTAL_PERMISOS" = '8 8'
+prueba "se leen los 16 títulos" 0 test "$(printf '%s\n' "${G_NOMBRES[@]:1}" "${P_NOMBRES[@]:1}" | grep -c .)" = 16
+for GB_ARCHIVO in "${G_ARCHIVOS[@]:1}" "${P_ARCHIVOS[@]:1}"; do
+  n=${GB_ARCHIVO#*/paquetes/}
+  n=${n%%-*}
+  if [[ $n == git/* ]] && ! command -v git > /dev/null; then echo "Omitida $n: falta git"; continue; fi
+  crear_partida
+  (cargar_mision "$GB_ARCHIVO" && cd "$GB_DIR" && preparar)
+  prueba "$n: título" 0 test "$(cargar_mision "$GB_ARCHIVO"; echo "$NOMBRE")" = "$(nombre_mision "$GB_ARCHIVO")"
+  prueba "$n sin resolver" 1 accion comprobar
+  en_paquete "${MAL_PAQUETE[$n]}"
+  prueba "$n mal resuelta" 1 accion comprobar
+  prueba "$n reiniciar" 0 accion reiniciar
+  prueba "$n tras reiniciar" 1 accion comprobar
+  en_paquete "$(cargar_mision "$GB_ARCHIVO"; printf '%s' "$SOLUCION")"
+  prueba "$n resuelta" 10 accion comprobar
+  prueba "$n: pistas" 0 test "$(accion pista | grep -c 'Pista 1')" = 1
+done
+terminar_partida
+HOME=$HOME_REAL
+
+# --- Tus misiones ---
+source "$GB_RAIZ/juegos/mias.sh"
+prueba "mías: identificador peligroso" 2 mia_nueva ../fuera
+prueba "mías: crear" 0 mia_nueva gatos
+prueba "mías: no sobrescribe" 1 mia_nueva gatos
+prueba "mías: la plantilla funciona" 0 mia_probar gatos
+prueba "mías: no deja carpeta" 0 test -z "$GB_TMP"
+sed 's/^comprobar() {/comprobar() {\n  return 0/' "$DIR_MIAS/gatos.sh" > "$TMPDIR/regalada.sh"
+prueba "mías: detecta la que ya está resuelta" 1 mia_probar "$TMPDIR/regalada.sh"
+sed "s/^SOLUCION=.*/SOLUCION='true'/" "$DIR_MIAS/gatos.sh" > "$TMPDIR/imposible.sh"
+prueba "mías: detecta la solución que no sirve" 1 mia_probar "$TMPDIR/imposible.sh"
+sed '/^LECCION/d; /^NOMBRE/d' "$DIR_MIAS/gatos.sh" > "$TMPDIR/incompleta.sh"
+prueba "mías: detecta la incompleta" 1 mia_probar "$TMPDIR/incompleta.sh"
+echo 'if' > "$TMPDIR/rota.sh"
+prueba "mías: detecta errores de sintaxis" 1 mia_probar "$TMPDIR/rota.sh"
+cp "$DIR_MIAS/gatos.sh" "$TMPDIR/otra.sh"
+echo "touch '$TMPDIR/ejecutada'" >> "$TMPDIR/otra.sh"
+prueba "mías: instalar pide permiso" 1 mia_instalar "$TMPDIR/otra.sh" < <(echo)
+prueba "mías: sin permiso no se instala" 1 test -e "$DIR_MIAS/otra.sh"
+prueba "mías: instalar" 0 mia_instalar "$TMPDIR/otra.sh" < <(echo s)
+prueba "mías: la lista muestra el título" 0 test "$(jugar_mias < <(echo 0) | grep -c 'Los gatos')" = 2
+prueba "mías: instalar y listar no la ejecutan" 1 test -e "$TMPDIR/ejecutada"
+
+# --- Explicación de comandos ---
+declare -A CASOS=(
+  ["${SOLUCIONES[1]}"]='grep cut sort | >'
+  ["${SOLUCIONES[4]}"]='find xargs rm |'
+  ["${SOLUCIONES[7]}"]='ln find test rm'
+  ["${T_SOLUCIONES[3]}"]='if echo'
+  ["${I_SOLUCIONES[4]}"]='echo > >>'
+  ['git add . && git commit -m "x"; git add y']='git add git commit')
+CASOS["${SOLUCIONES[22]}"]='cat mktemp exit export trap chmod >'
+for i in "${!CASOS[@]}"; do
+  extraer_comandos "$i"
+  prueba "comandos de «${i%%$'\n'*}»: ${COMANDOS_VISTOS[*]}" 0 test "${COMANDOS_VISTOS[*]}" = "${CASOS[$i]}"
+done
+con_lista() { [[ $(explicar_comandos "$1") == *'Comandos que te servirán'* ]]; }
+for i in "${SOLUCIONES[@]:1}" "${T_SOLUCIONES[@]:1}" "${I_SOLUCIONES[@]:1}"; do prueba "explica: ${i%%$'\n'*}" 0 con_lista "$i"; done
+for ((i = 1; i < ${#RETOS[@]}; i += 2)); do prueba "explica: ${RETOS[i]}" 0 con_lista "${RETOS[i]}"; done
+for GB_ARCHIVO in "${G_ARCHIVOS[@]:1}" "${P_ARCHIVOS[@]:1}" "$DIR_MIAS/gatos.sh"; do
+  prueba "explica: $GB_ARCHIVO" 0 test "$(cargar_mision "$GB_ARCHIVO"; listar_comandos_mision | grep -c 'te servirán')" = 1
+done
+for i in aventura aventura2; do
+  prueba "$i: todos los comandos de cada capítulo tienen explicación" 0 bash -c '
+    source "$GB_RAIZ/lib/comun.sh"; source "$GB_RAIZ/juegos/'"$i"'.sh"
+    ((${#COMANDOS_CAP[@]} == TOTAL_CAPITULOS + 1)) || exit 1
+    for c in "${COMANDOS_CAP[@]:1}"; do
+      extraer_comandos "$c"; vistos=" ${COMANDOS_VISTOS[*]} "
+      for w in ${c//[;|]/ }; do [[ $vistos == *" $w "* ]] || { echo "falta $w"; exit 1; }; done
+    done'
+done
+prueba "examen: sin lista de comandos" 0 test -z "$(GB_EXAMEN=1 explicar_comandos 'grep x y')"
+prueba "quiz: explica lo mencionado" 0 test "$(explicar_mencionados '¿Qué hace grep -v?' | grep -c grep)" = 1
+prueba "diccionario: busca" 0 test "$(ver_comandos xyzzy | grep -c 'No hay nada')" = 1
+
+# --- Duelo ---
+source "$GB_RAIZ/juegos/duelo.sh"
+prueba "duelo: abandonar" 1 jugar_duelo < <(printf 'Ana\nLuis\n\nq\n')
+prueba "duelo: abandonado no cuenta" 0 test "$(leer_punto duelo)" = 0
+RETOS_ANTES=("${RETOS[@]}")
+RETOS=('uno' 'echo 1' 'uno' 'echo 1' 'uno' 'echo 1' 'uno' 'echo 1')
+SEGUNDOS_POR_RETO=2
+# Ana acierta siempre; Luis falla una vez y agota su tiempo en la última ronda.
+duelo_guion() {
+  printf 'Ana\nLuis\n'
+  printf '\necho 1\n\necho 2\necho 1\n'
+  printf '\necho 1\n\necho 1\n\necho 1\n\necho 1\n'
+  printf '\n'; sleep 3; printf '\necho 1\n'
+}
+prueba "duelo: completo" 0 jugar_duelo < <(duelo_guion)
+cp "$TMPDIR/salida" "$TMPDIR/duelo"
+prueba "duelo: gana quien más puntos tiene" 0 grep -q '¡Gana Ana!' "$TMPDIR/duelo"
+prueba "duelo: cuenta" 0 test "$(leer_punto duelo)" = 1
+RETOS=("${RETOS_ANTES[@]}")
+
 # --- Chuleta, logros y sesión diaria ---
 source "$GB_RAIZ/juegos/extras.sh"
 rm -rf "$GB_DATOS"
 prueba "chuleta vacía" 0 test "$(apuntes | wc -c)" -eq 0
-guardar mision.4 100; guardar taller.2 60
-prueba "chuleta: solo lo resuelto" 0 test "$(apuntes | tr -cd '\0' | wc -c)" -eq 2
+guardar mision.4 100; guardar taller.2 60; guardar git.4 100; guardar permisos.2 100
+prueba "chuleta: solo lo resuelto" 0 test "$(apuntes | tr -cd '\0' | wc -c)" -eq 4
 ver_chuleta XARGS > "$TMPDIR/chuleta"
 prueba "chuleta: filtra por palabra" 0 test "$(grep -c 'Idea clave' "$TMPDIR/chuleta")" = 1
 calcular_logros
-prueba "logros: solo el primero" 0 test "${CUMPLIDOS[*]}" = '1 0 0 0 0 0 0 0 0 0 0 0 0'
+prueba "logros: solo el primero" 0 test "${CUMPLIDOS[*]}" = '1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0'
 prueba "logros: se anuncian" 0 test "$(anunciar_logros | grep -c desbloqueado)" = 1
 prueba "logros: solo una vez" 0 test "$(anunciar_logros | grep -c desbloqueado)" = 0
 for ((i = 1; i <= TOTAL_MISIONES; i++)); do guardar "mision.$i" 100; done
 for ((i = 1; i <= TOTAL_TALLER; i++)); do guardar "taller.$i" 100; done
 for ((i = 0; i < 20; i++)); do guardar "repaso.$i.caja" 3; done
 for ((i = 1; i <= TOTAL_INICIO; i++)); do guardar "inicio.$i" 100; done
-guardar examen 70; guardar quiz 100; guardar contrarreloj 700; guardar aventura 1; guardar racha.max 7
+for ((i = 1; i <= 8; i++)); do guardar "git.$i" 100; guardar "permisos.$i" 100; done
+guardar aventura2 1; guardar duelo 1; guardar autor 1; guardar examen 70; guardar quiz 100; guardar contrarreloj 700; guardar aventura 1; guardar racha.max 7
 calcular_logros
-prueba "logros: todos" 0 test "${CUMPLIDOS[*]}" = '1 1 1 1 1 1 1 1 1 1 1 1 1'
+prueba "logros: todos" 0 test "${CUMPLIDOS[*]}" = '1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1'
 prueba "logros: uno por condición" 0 test "${#LOGROS[@]}" = "${#CUMPLIDOS[@]}"
 prueba "diario: abandonar no cuenta" 1 jugar_diario < <(echo q)
 prueba "diario: no se marca" 0 test "$(leer_punto diario.ultimo)" = 0
@@ -281,14 +437,28 @@ guardar_max quiz 70
 prueba "mejora el récord" 0 test "$(leer_punto quiz) $(leer_punto mision.1)" = '70 80'
 echo 'aventura $(touch /tmp/no)' >> "$GB_DATOS/puntos"
 prueba "ignora valores corruptos" 0 test "$(leer_punto aventura)" = 0
-prueba "--help" 0 bash "$GB_RAIZ/gamebash.sh" --help
-prueba "juego desconocido" 2 bash "$GB_RAIZ/gamebash.sh" ajedrez
-prueba "chuleta" 0 bash "$GB_RAIZ/gamebash.sh" chuleta
-prueba "paso inexistente" 2 bash "$GB_RAIZ/gamebash.sh" --permitir-root inicio 11
-prueba "taller inexistente" 2 bash "$GB_RAIZ/gamebash.sh" --permitir-root taller 9
-prueba "puntos" 0 bash "$GB_RAIZ/gamebash.sh" puntos
-prueba "misión inexistente" 2 bash "$GB_RAIZ/gamebash.sh" --permitir-root misiones 99
-if (( EUID == 0 )); then prueba "rechaza root" 1 bash "$GB_RAIZ/gamebash.sh" aventura; fi
+prueba "--help" 0 bash "$GB_RAIZ/bashgames.sh" --help
+prueba "juego desconocido" 2 bash "$GB_RAIZ/bashgames.sh" ajedrez
+prueba "chuleta" 0 bash "$GB_RAIZ/bashgames.sh" chuleta
+prueba "paso inexistente" 2 bash "$GB_RAIZ/bashgames.sh" --permitir-root inicio 11
+prueba "taller inexistente" 2 bash "$GB_RAIZ/bashgames.sh" --permitir-root taller 9
+prueba "puntos" 0 bash "$GB_RAIZ/bashgames.sh" puntos
+prueba "misión inexistente" 2 bash "$GB_RAIZ/bashgames.sh" --permitir-root misiones 99
+if (( EUID == 0 )); then prueba "rechaza root" 1 bash "$GB_RAIZ/bashgames.sh" aventura; fi
+
+prueba "permisos inexistente" 2 bash "$GB_RAIZ/bashgames.sh" --permitir-root permisos 9
+prueba "aventura inexistente" 2 bash "$GB_RAIZ/bashgames.sh" --permitir-root aventura 3
+prueba "menú: abre y sale" 0 bash "$GB_RAIZ/bashgames.sh" < <(echo 0)
+
+# Progreso del nombre anterior (gamebash): se copia una vez y no se toca.
+export XDG_DATA_HOME=$TMPDIR/xdg
+mkdir -p "$XDG_DATA_HOME/gamebash"
+echo 'quiz 80' > "$XDG_DATA_HOME/gamebash/puntos"
+prueba "copia el progreso de gamebash" 0 bash "$GB_RAIZ/bashgames.sh" puntos
+prueba "el progreso está en los dos sitios" 0 cmp "$XDG_DATA_HOME"/{gamebash,bashgames}/puntos
+echo 'quiz 90' > "$XDG_DATA_HOME/bashgames/puntos"
+bash "$GB_RAIZ/bashgames.sh" puntos > /dev/null
+prueba "no se copia dos veces" 0 grep -qx 'quiz 90' "$XDG_DATA_HOME/bashgames/puntos"
 
 echo "Pruebas: $ok correctas, $ko fallidas"
 (( ko == 0 ))
