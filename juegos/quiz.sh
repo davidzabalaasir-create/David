@@ -163,14 +163,16 @@ jugar_quiz() {
   echo "Para repasar hoy: ${#PENDIENTES[@]} · Nuevas: ${#NUEVAS[@]}"
   for i in "${indices[@]}"; do
     n=$((n + 1))
-    preguntar "$i" "$n." || { aviso "Quiz abandonado."; return 0; }
+    preguntar "$i" "$n." || { aviso "Quiz abandonado."; return 1; }
     # Acertar antes de tiempo no alarga la espera: aún no demuestra memoria.
     if (( ! ACIERTO )) || [[ " ${ADELANTADAS[*]} " != *" $i "* ]]; then anotar_respuesta "$i" "$ACIERTO"; fi
     if (( ACIERTO )); then puntos=$((puntos + 10)); else cola+=("$i"); fi
   done
-  titulo "Resultado: $puntos/100"
-  if (( puntos > $(leer_punto quiz) )); then bien "¡Nuevo récord!"; fi
-  guardar_max quiz "$puntos"
+  titulo "Resultado: $puntos/$((PREGUNTAS_POR_PARTIDA * 10))"
+  if [[ -z ${SIN_RECORD:-} ]]; then
+    if (( puntos > $(leer_punto quiz) )); then bien "¡Nuevo récord!"; fi
+    guardar_max quiz "$puntos"
+  fi
   anotar_racha
 
   if (( ${#cola[@]} )); then aviso "Ahora, tus fallos otra vez hasta que los aciertes (sin puntos)."; fi

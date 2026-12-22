@@ -12,7 +12,7 @@ _gb() {
 mision()    { _gb mision; }
 pista()     { _gb pista; }
 abandonar() { exit 0; }
-if [[ $GB_JUEGO == misiones ]]; then
+if [[ $GB_JUEGO == misiones || $GB_JUEGO == taller ]]; then
   comprobar() { _gb comprobar; }
   reiniciar() { cd "$GB_DIR" && _gb reiniciar; }
 else

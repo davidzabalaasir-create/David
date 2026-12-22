@@ -15,14 +15,13 @@ aviso()  { printf '%s%s%s\n' "$AMARILLO" "$1" "$FIN"; }
 # --- Puntuación: líneas "clave valor", leídas siempre como texto ---
 
 leer_punto() {
-  local clave valor
-  if [[ -f $GB_DATOS/puntos ]]; then
-    while read -r clave valor; do
-      if [[ $clave == "$1" && $valor =~ ^[0-9]{1,6}$ ]]; then
-        echo "$((10#$valor))"
-        return
-      fi
-    done < "$GB_DATOS/puntos"
+  local datos='' valor
+  # Se busca en el texto completo: es mucho más rápido que ir línea a línea.
+  if [[ -f $GB_DATOS/puntos ]]; then datos=$'\n'$(< "$GB_DATOS/puntos")$'\n'; fi
+  if [[ $datos == *$'\n'"$1 "* ]]; then
+    valor=${datos#*$'\n'"$1 "}
+    valor=${valor%%$'\n'*}
+    if [[ $valor =~ ^[0-9]{1,6}$ ]]; then echo "$((10#$valor))"; return; fi
   fi
   echo 0
 }
@@ -66,6 +65,7 @@ anotar_racha() {
     guardar racha.dias 1
   fi
   guardar racha.ultimo "$dia"
+  guardar_max racha.max "$(leer_punto racha.dias)"
 }
 leer_racha() {
   if (( $(leer_punto racha.ultimo) >= $(hoy) - 1 )); then leer_punto racha.dias; else echo 0; fi
@@ -140,6 +140,56 @@ dar_pista() {
 }
 
 puntos_con_pistas() { echo $((100 - 20 * $(leer_estado pistas))); }
+
+# mostrar_apunte NOMBRE SOLUCIÓN LECCIÓN
+mostrar_apunte() {
+  printf '%s%s%s\n' "$NEGRITA$CIAN" "$1" "$FIN"
+  printf '%s\n' "$2" | sed 's/^/    /'
+  printf '%sIdea clave:%s %s\n' "$NEGRITA" "$FIN" "$3"
+}
+
+# Primer nivel sin completar (vacío si no queda ninguno).
+nivel_pendiente() { # CLAVE TOTAL
+  local n
+  for ((n = 1; n <= $2; n++)); do
+    if (( $(leer_punto "$1.$n") == 0 )); then echo "$n"; return; fi
+  done
+}
+
+# Menú de niveles: TÍTULO CLAVE TOTAL ARRAY_DE_NOMBRES FUNCIÓN [NIVEL]
+elegir_nivel() {
+  local n p op siguiente total=$3 nombre fn=$5
+  if [[ -n ${6:-} ]]; then
+    if [[ ! $6 =~ ^[1-9][0-9]?$ ]] || (($6 > total)); then
+      mal "Elige un número del 1 al $total."
+      return 2
+    fi
+    "$fn" "$6"
+    return
+  fi
+  while true; do
+    titulo "$1"
+    siguiente=$(nivel_pendiente "$2" "$total")
+    for ((n = 1; n <= total; n++)); do
+      nombre="$4[n]"
+      p=$(leer_punto "$2.$n")
+      if ((p > 0)); then
+        printf '%s%2d) %s [%d]%s\n' "$VERDE" "$n" "${!nombre}" "$p" "$FIN"
+      else
+        printf '%2d) %s\n' "$n" "${!nombre}"
+      fi
+    done
+    echo ' 0) Volver'
+    read -r -p "Elige${siguiente:+ [Enter = $siguiente]}: " op || { echo; return 0; }
+    op=${op:-${siguiente:-0}}
+    if [[ $op == 0 ]]; then return 0; fi
+    if [[ $op =~ ^[1-9][0-9]?$ ]] && ((op <= total)); then
+      "$fn" "$op"
+    else
+      mal "Opción no válida."
+    fi
+  done
+}
 
 # Baraja los argumentos y los deja en el array BARAJADO.
 barajar() {
