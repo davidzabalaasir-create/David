@@ -83,8 +83,9 @@ crear_partida() {
 }
 
 # Lanza un script de fondo y anota su PID para poder limpiarlo.
-lanzar() {
-  bash "$@" > /dev/null 2>&1 < /dev/null &
+lanzar() { lanzar_orden bash "$@"; }
+lanzar_orden() {
+  "$@" > /dev/null 2>&1 < /dev/null &
   echo "$!" >> "$GB_ESTADO/procesos"
 }
 
@@ -119,6 +120,9 @@ terminar_partida() {
 # HOME apunta a esa carpeta para que "cd" y "~" no lleven a tus archivos.
 abrir_shell() {
   export GB_JUEGO=$1
+  # Las misiones de red hablan con 127.0.0.1: ningún proxy debe intervenir.
+  export no_proxy="127.0.0.1,localhost${no_proxy:+,$no_proxy}"
+  export NO_PROXY=$no_proxy
   HOME=$GB_DIR bash --rcfile "$GB_RAIZ/lib/shell.rc" -i
 }
 
@@ -127,6 +131,7 @@ leer_estado() { cat "$GB_ESTADO/$1" 2> /dev/null || echo "${2:-0}"; }
 # dar_pista PISTA1 PISTA2: muestra la siguiente y la cuenta.
 dar_pista() {
   local n
+  if [[ -n ${GB_EXAMEN:-} ]]; then aviso "En el examen no hay pistas."; return; fi
   n=$(leer_estado pistas)
   if (( n >= $# )); then
     aviso "No quedan más pistas. Repito la última:"
@@ -148,17 +153,53 @@ mostrar_apunte() {
   printf '%sIdea clave:%s %s\n' "$NEGRITA" "$FIN" "$3"
 }
 
+# --- Repaso espaciado (método Leitner) ---
+# Cada acierto sube el elemento de caja y tarda más en volver; un fallo lo
+# devuelve a la caja 1. Se guarda la caja y el día en que toca repasarlo.
+ESPERAS=(0 1 3 7 14 30)
+
+programar_repaso() { # CLAVE ACERTADO(1/0) [DÍAS_SI_FALLA]
+  local caja
+  caja=$(leer_punto "$1.caja")
+  if (( $2 )); then caja=$((caja < 5 ? caja + 1 : 5)); else caja=1; fi
+  guardar "$1.caja" "$caja"
+  guardar "$1.dia" $(($(hoy) + ($2 ? ESPERAS[caja] : ${3:-0})))
+}
+
+# Un nivel completado toca repasarlo cuando llega su día.
+toca_repasar() { # CLAVE.N
+  (( $(leer_punto "$1") > 0 && $(leer_punto "$1.dia") <= $(hoy) ))
+}
+
+# Al completar un nivel: guarda los puntos y programa cuándo volver a verlo.
+completar_nivel() { # CLAVE.N PUNTOS
+  # Repetirlo antes de tiempo no alarga la espera.
+  if (( $(leer_punto "$1") == 0 )) || toca_repasar "$1"; then
+    programar_repaso "$1" $(($2 == 100)) 1
+  fi
+  guardar_max "$1" "$2"
+  anotar_racha
+}
+
+nivel_para_repasar() { # CLAVE TOTAL
+  local n
+  for ((n = 1; n <= $2; n++)); do
+    if toca_repasar "$1.$n"; then echo "$n"; return; fi
+  done
+}
+
 # Primer nivel sin completar (vacío si no queda ninguno).
 nivel_pendiente() { # CLAVE TOTAL
   local n
   for ((n = 1; n <= $2; n++)); do
+    if [[ $1 == mision ]] && ! disponible_mision "$n"; then continue; fi
     if (( $(leer_punto "$1.$n") == 0 )); then echo "$n"; return; fi
   done
 }
 
 # Menú de niveles: TÍTULO CLAVE TOTAL ARRAY_DE_NOMBRES FUNCIÓN [NIVEL]
 elegir_nivel() {
-  local n p op siguiente total=$3 nombre fn=$5
+  local n p op siguiente total=$3 nombre fn=$5 marca
   if [[ -n ${6:-} ]]; then
     if [[ ! $6 =~ ^[1-9][0-9]?$ ]] || (($6 > total)); then
       mal "Elige un número del 1 al $total."
@@ -174,7 +215,9 @@ elegir_nivel() {
       nombre="$4[n]"
       p=$(leer_punto "$2.$n")
       if ((p > 0)); then
-        printf '%s%2d) %s [%d]%s\n' "$VERDE" "$n" "${!nombre}" "$p" "$FIN"
+        marca=''
+        if [[ $2 != inicio ]] && toca_repasar "$2.$n"; then marca=" ↻ toca repasar"; fi
+        printf '%s%2d) %s [%d]%s%s\n' "$VERDE" "$n" "${!nombre}" "$p" "$marca" "$FIN"
       else
         printf '%2d) %s\n' "$n" "${!nombre}"
       fi

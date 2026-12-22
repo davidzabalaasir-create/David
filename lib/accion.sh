@@ -7,4 +7,12 @@ source "$GB_RAIZ/juegos/$GB_JUEGO.sh"
 cd "$GB_DIR" || exit 1
 accion=$1
 shift
+if [[ -n ${GB_LIMITE:-} ]]; then
+  resta=$((GB_LIMITE - $(date +%s)))
+  if ((resta <= 0)); then
+    mal "Se acabó el tiempo del examen."
+    exit 10
+  fi
+  aviso "Examen: quedan $((resta / 60)) min $((resta % 60)) s."
+fi
 "accion_$accion" "$@"

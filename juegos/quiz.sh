@@ -98,18 +98,7 @@ PREGUNTAS=(
 PREGUNTAS_POR_PARTIDA=10
 
 
-# --- Repaso espaciado (método Leitner) ---
-# Cada acierto sube la pregunta de caja y tarda más en volver; un fallo la
-# devuelve a la caja 1. Se guarda la caja y el día en que toca repasarla.
-ESPERAS=(0 1 3 7 14 30)
-
-anotar_respuesta() { # PREGUNTA ACERTADA(1/0)
-  local caja
-  caja=$(leer_punto "repaso.$1.caja")
-  if (( $2 )); then caja=$((caja < 5 ? caja + 1 : 5)); else caja=1; fi
-  guardar "repaso.$1.caja" "$caja"
-  guardar "repaso.$1.dia" $(($(hoy) + ($2 ? ESPERAS[caja] : 0)))
-}
+anotar_respuesta() { programar_repaso "repaso.$1" "$2"; } # PREGUNTA ACERTADA(1/0)
 
 # Llena PENDIENTES, NUEVAS y ADELANTADAS (vistas, pero aún no toca repasarlas).
 clasificar_preguntas() {

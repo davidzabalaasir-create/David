@@ -67,6 +67,7 @@ salida_normal() { awk '{$1 = $1; print}' "$GB_ESTADO/salida" | tr -d '\0'; }
 
 jugar_contrarreloj() {
   local total=$((${#RETOS[@]} / 2)) indices=() i n=0 cmd esperado limite resta gana puntos=0
+  RETOS_FALLADOS=()
   for ((i = 0; i < total; i++)); do indices+=("$i"); done
   barajar "${indices[@]}"
   indices=("${BARAJADO[@]:0:RETOS_POR_PARTIDA}")
@@ -112,6 +113,7 @@ jugar_contrarreloj() {
       bien "¡Correcto! +$gana"
     else
       mal "Tiempo agotado."
+      RETOS_FALLADOS+=("$i")
     fi
     printf '  Una solución: %s\n' "${RETOS[i * 2 + 1]}"
   done
