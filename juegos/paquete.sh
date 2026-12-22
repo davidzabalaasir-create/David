@@ -107,10 +107,12 @@ listar_paquete git G_ARCHIVOS G_NOMBRES
 listar_paquete permisos P_ARCHIVOS P_NOMBRES
 listar_paquete sistemas S_ARCHIVOS S_NOMBRES
 listar_paquete docker D_ARCHIVOS D_NOMBRES
+listar_paquete seguridad SG_ARCHIVOS SG_NOMBRES
 TOTAL_GIT=$((${#G_ARCHIVOS[@]} - 1))
 TOTAL_PERMISOS=$((${#P_ARCHIVOS[@]} - 1))
 TOTAL_SISTEMAS=$((${#S_ARCHIVOS[@]} - 1))
 TOTAL_DOCKER=$((${#D_ARCHIVOS[@]} - 1))
+TOTAL_SEGURIDAD=$((${#SG_ARCHIVOS[@]} - 1))
 
 # Se pregunta a Docker una sola vez: puede tardar.
 disponible_docker() {
@@ -157,6 +159,16 @@ jugar_nivel_docker() {
   jugar_archivo "${D_ARCHIVOS[$1]}" || return 1
   completar_nivel "docker.$1" "$PUNTOS_ARCHIVO"
 }
+jugar_nivel_seguridad() {
+  # Solo estas tres usan los programas de SSH; el resto trabaja con archivos.
+  if [[ $1 =~ ^[134]$ ]] && ! command -v ssh-keygen > /dev/null; then
+    mal "Esta misión necesita el cliente de SSH (paquete openssh-client). Instálalo y vuelve."
+    return 1
+  fi
+  jugar_archivo "${SG_ARCHIVOS[$1]}" || return 1
+  completar_nivel "seguridad.$1" "$PUNTOS_ARCHIVO"
+}
+jugar_seguridad() { elegir_nivel 'SSH y cortafuegos' seguridad "$TOTAL_SEGURIDAD" SG_NOMBRES jugar_nivel_seguridad "${1:-}"; }
 jugar_git() { elegir_nivel Git git "$TOTAL_GIT" G_NOMBRES jugar_nivel_git "${1:-}"; }
 jugar_permisos() { elegir_nivel 'Permisos especiales' permisos "$TOTAL_PERMISOS" P_NOMBRES jugar_nivel_permisos "${1:-}"; }
 jugar_sistemas() { elegir_nivel 'Administración de sistemas' sistemas "$TOTAL_SISTEMAS" S_NOMBRES jugar_nivel_sistemas "${1:-}"; }

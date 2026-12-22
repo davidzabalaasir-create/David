@@ -20,5 +20,15 @@ else
   resolver() { _gb resolver "$@"; }
 fi
 
+# ssh-keygen ignora HOME: sin -f trabajaría en la carpeta .ssh de verdad.
+ssh-keygen() {
+  local a
+  for a in "$@"; do
+    if [[ $a =~ ^-[A-Za-z]*f ]]; then command ssh-keygen "$@"; return; fi
+  done
+  echo 'Añade -f y la ruta del archivo: sin ella, ssh-keygen usaría tu carpeta .ssh real, fuera del juego.' >&2
+  return 1
+}
+
 cd "$GB_DIR" || exit 1
 mision

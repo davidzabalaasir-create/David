@@ -33,7 +33,7 @@ H_PASOS=(''
   'git:1 git:2 git:3 git:4 taller:1 taller:5'
   'misiones:10 sistemas:3 sistemas:4 sistemas:7 misiones:22 taller:8'
   'misiones:24 misiones:26 sistemas:5 docker:1 docker:2 docker:4 aventura:2'
-  'aventura:1 examen')
+  'seguridad:5 seguridad:6 seguridad:8 aventura:1 examen')
 
 H_FINAL='Amanece. El canal ha callado, el faro da vueltas y los registros vuelven a ser
 aburridos, que es como deben ser. Elvira deja un café en tu mesa y una placa con tu
@@ -67,6 +67,7 @@ nombre_paso() {
     git:*) echo "${G_NOMBRES[n]}" ;;
     permisos:*) echo "${P_NOMBRES[n]}" ;;
     sistemas:*) echo "${S_NOMBRES[n]}" ;;
+    seguridad:*) echo "${SG_NOMBRES[n]}" ;;
     docker:*) echo "${D_NOMBRES[n]}" ;;
     aventura:1) echo 'Aventura: El servidor fantasma' ;;
     aventura:2) echo 'Aventura: El faro apagado' ;;

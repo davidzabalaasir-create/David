@@ -29,7 +29,7 @@ hacer_certificado() { # [NOMBRE]
   if [[ ! -w $PWD ]]; then mal "No puedo escribir en $PWD. Ejecútame desde otra carpeta."; return 1; fi
   if [[ -z $nombre ]]; then read -r -p '¿A nombre de quién? ' nombre || { echo; return 1; }; fi
   if [[ -z ${nombre//[[:space:]]/} ]]; then mal "Hace falta un nombre."; return 1; fi
-  for r in "inicio $TOTAL_INICIO" "mision $TOTAL_MISIONES" "permisos $TOTAL_PERMISOS" "sistemas $TOTAL_SISTEMAS" "git $TOTAL_GIT" "docker $TOTAL_DOCKER" "taller $TOTAL_TALLER"; do
+  for r in "inicio $TOTAL_INICIO" "mision $TOTAL_MISIONES" "permisos $TOTAL_PERMISOS" "sistemas $TOTAL_SISTEMAS" "seguridad $TOTAL_SEGURIDAD" "git $TOTAL_GIT" "docker $TOTAL_DOCKER" "taller $TOTAL_TALLER"; do
     contar_hechos "${r% *}" "${r#* }"
     niveles=$((niveles + HECHOS)) total=$((total + ${r#* }))
   done

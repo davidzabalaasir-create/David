@@ -25,7 +25,7 @@ medir_pantalla() {
   local filas=0
   COMPACTO=0
   if [[ -t 1 ]]; then read -r filas _ < <(stty size 2> /dev/null < /dev/tty); fi
-  if ((filas > 0 && filas < 52)); then COMPACTO=1; fi
+  if ((filas > 0 && filas < 53)); then COMPACTO=1; fi
 }
 espacio() { if ((!${COMPACTO:-0})); then echo; fi; }
 

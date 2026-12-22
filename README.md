@@ -14,6 +14,7 @@ Mini juegos para aprender Linux en una terminal de verdad: desde cero hasta nive
 | | Misiones | `misiones [N]` | 28 retos: grep, awk, sed, find, procesos, tar, scripts, redes y API... |
 | | Permisos especiales | `permisos [N]` | 8 misiones de SUID, SGID, sticky bit y umask |
 | | Administrar sistemas | `sistemas [N]` | 8 misiones: cuentas, cron, systemd, registros, sudo, logrotate y discos |
+| | SSH y cortafuegos | `seguridad [N]` | 8 misiones: claves, authorized_keys, config, known_hosts, sshd, intrusos e iptables |
 | | Git | `git [N]` | 8 misiones: ramas, conflictos, reflog, revert, bisect, stash... |
 | | Docker | `docker [N]` | 8 misiones: contenedores, imágenes, volúmenes, redes y seguridad |
 | | Taller | `taller [N]` | 8 scripts con errores clásicos que tienes que arreglar |
@@ -53,7 +54,7 @@ Dentro de una partida: `mision` (repite el enunciado), `comandos` (la lista expl
 ./bashgames.sh mias instalar ARCHIVO   # añade la de otra persona
 ```
 
-El ejemplo explica cada parte. Las misiones de Git, Docker, sistemas y permisos (`paquetes/`) usan el mismo formato.
+El ejemplo explica cada parte. Las misiones de Git, Docker, sistemas, seguridad y permisos (`paquetes/`) usan el mismo formato.
 
 ### Seguridad
 
@@ -61,13 +62,15 @@ El ejemplo explica cada parte. Las misiones de Git, Docker, sistemas y permisos 
 
 **Las misiones de administración** trabajan con copias de los archivos del sistema: no tocan tus usuarios, servicios ni discos.
 
+**Las misiones de SSH y cortafuegos** no abren conexiones ni tocan tu cortafuegos: las reglas se prueban con un simulador. Dentro de la partida, `ssh-keygen` exige `-f` para no escribir en tu `~/.ssh` real.
+
 **Las misiones de Docker** crean contenedores, imágenes, redes y volúmenes reales, todos con nombres `bashgames-*`. Al empezar y al salir se borra todo lo que se llame así; no uses ese prefijo para lo tuyo.
 
 **Una misión de otra persona es un programa:** léela antes de instalarla. `mias instalar` te la enseña y pide confirmación.
 
 ### Requisitos
 
-Linux o WSL con Bash 4 o superior y las herramientas habituales. Las misiones de Git necesitan `git`. Las de Docker, el servicio en marcha y que tu usuario pueda usarlo; la primera vez descargan la imagen `alpine` (unos 4 MB), que se queda instalada. Las de red (23 a 27) y *El faro apagado* necesitan `python3`, `curl` y `ss` o `lsof`; usan servidores que solo escuchan en tu equipo. En macOS harían falta un Bash más reciente y GNU coreutils; no está probado.
+Linux o WSL con Bash 4 o superior y las herramientas habituales. Las misiones de Git necesitan `git`. Tres de las de SSH, `openssh-client`. Las de Docker, el servicio en marcha y que tu usuario pueda usarlo; la primera vez descargan la imagen `alpine` (unos 4 MB), que se queda instalada. Las de red (23 a 27) y *El faro apagado* necesitan `python3`, `curl` y `ss` o `lsof`; usan servidores que solo escuchan en tu equipo. En macOS harían falta un Bash más reciente y GNU coreutils; no está probado.
 
 El progreso y tus misiones se guardan en `~/.local/share/bashgames/`. Si jugabas cuando se llamaba gamebash, tu progreso se copia solo la primera vez.
 
