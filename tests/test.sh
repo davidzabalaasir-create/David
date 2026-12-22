@@ -78,7 +78,9 @@ prueba "dos pistas dejan 60 puntos" 0 test "$(puntos_con_pistas)" = 60
 
 # --- Quiz ---
 source "$GB_RAIZ/juegos/quiz.sh"
-prueba "quiz: 30 preguntas de 6 elementos" 0 test "${#PREGUNTAS[@]}" = 180
+prueba "quiz: 60 preguntas de 6 elementos" 0 test "${#PREGUNTAS[@]}" = 360
+prueba "quiz: enunciados sin repetir" 0 test \
+  "$(for ((i = 0; i < ${#PREGUNTAS[@]}; i += 6)); do echo "${PREGUNTAS[i]}"; done | sort -u | grep -c .)" = 60
 for ((i = 0; i < ${#PREGUNTAS[@]}; i += 6)); do
   distintas=$(printf '%s\n' "${PREGUNTAS[@]:i + 1:4}" | sort -u | grep -c .)
   prueba "quiz: opciones de «${PREGUNTAS[i]}»" 0 test "$distintas" = 4
