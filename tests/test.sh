@@ -289,18 +289,27 @@ declare -A MAL_PAQUETE=(
   [sistemas/06]="echo 'ana ALL=(ALL) NOPASSWD: ALL' > sudoers-ana; chmod 440 sudoers-ana"
   [sistemas/07]="printf '%s\\n' '/var/log/tienda/*.log {' weekly 'rotate 7' compress missingok notifempty '}' > tienda.rotate"
   [sistemas/08]="echo \"UUID=\$(grep '\"datos\"' discos.txt | sed 's/.*PARTUUID=\"\(.*\)\"/\1/') /datos ext4 defaults,nofail 0 2\" >> sistema/etc/fstab"
+  [seguridad/01]="ssh-keygen -q -t ed25519 -f .ssh/empresa -C ana@portatil -N ''; ssh-keygen -lf .ssh/empresa.pub > huella.txt"
+  [seguridad/02]="sed -i /luis/d .ssh/authorized_keys; cat eva.pub >> .ssh/authorized_keys; chmod 700 .ssh; chmod 600 .ssh/authorized_keys"
+  [seguridad/03]="printf '%s\\n' 'Host *' 'Port 2222' 'Host tienda' 'HostName 10.0.0.5' 'User deploy' 'IdentityFile ~/.ssh/empresa' 'Host interno' 'HostName 192.168.50.7' 'User ana' 'ProxyJump tienda' > .ssh/config"
+  [seguridad/04]="ssh-keygen -R web.punta -f known_hosts; for c in claves/*.pub; do ssh-keygen -lf \$c | grep -qF \"\$(cat huella-buena.txt)\" || echo web.punta \$(cut -d' ' -f1,2 \$c); done | head -n 1 >> known_hosts"
+  [seguridad/05]="printf '%s\\n' 'PermitRootLogin no' 'PasswordAuthentication no' 'AllowUsers ana eva' >> sshd_config"
+  [seguridad/06]="grep Failed auth.log | grep -oE 'from [0-9.]+' | sort | uniq -c | awk '\$1 > 10 {print \$3}' > intrusos.txt"
+  [seguridad/07]="sed -i '/-p tcp -j DROP/d' reglas.v4"
+  [seguridad/08]="printf '%s\\n' '*filter' ':INPUT DROP [0:0]' '-A INPUT -i lo -j ACCEPT' '-A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT' '-A INPUT -p tcp -m multiport --dports 22,80,443 -j ACCEPT' COMMIT > reglas.v4"
   [permisos/08]='find servidor -type d -perm -0002 > abiertas.txt; chmod +t servidor/cache')
 export GB_JUEGO=paquete GB_ARCHIVO
 # Una configuración de Git personal hostil no debe afectar a las misiones.
 export HOME_REAL=$HOME HOME=$TMPDIR/casa
 mkdir -p "$HOME"
 printf '[commit]\n\tgpgsign = true\n[init]\n\tdefaultBranch = otra\n[core]\n\thooksPath = /no\n' > "$HOME/.gitconfig"
-prueba "hay 8 misiones por paquete" 0 test "$TOTAL_GIT $TOTAL_PERMISOS $TOTAL_SISTEMAS $TOTAL_DOCKER" = '8 8 8 8'
-prueba "se leen los 32 títulos" 0 test "$(printf '%s\n' "${G_NOMBRES[@]:1}" "${P_NOMBRES[@]:1}" "${S_NOMBRES[@]:1}" "${D_NOMBRES[@]:1}" | grep -c .)" = 32
-for f in "${G_ARCHIVOS[@]:1}" "${P_ARCHIVOS[@]:1}" "${S_ARCHIVOS[@]:1}"; do
+prueba "hay 8 misiones por paquete" 0 test "$TOTAL_GIT $TOTAL_PERMISOS $TOTAL_SISTEMAS $TOTAL_DOCKER $TOTAL_SEGURIDAD" = '8 8 8 8 8'
+prueba "se leen los 40 títulos" 0 test "$(printf '%s\n' "${G_NOMBRES[@]:1}" "${P_NOMBRES[@]:1}" "${S_NOMBRES[@]:1}" "${D_NOMBRES[@]:1}" "${SG_NOMBRES[@]:1}" | grep -c .)" = 40
+for f in "${G_ARCHIVOS[@]:1}" "${P_ARCHIVOS[@]:1}" "${S_ARCHIVOS[@]:1}" "${SG_ARCHIVOS[@]:1}"; do
   n=${f#*/paquetes/}
   n=${n%%-*}
   if [[ $n == git/* ]] && ! command -v git > /dev/null; then echo "Omitida $n: falta git"; continue; fi
+  if [[ $n == seguridad/0[134] ]] && ! command -v ssh-keygen > /dev/null; then echo "Omitida $n: falta ssh"; continue; fi
   probar_paquete "$f" "${MAL_PAQUETE[$n]}"
 done
 # Otras formas válidas de escribir lo mismo.
@@ -313,6 +322,22 @@ otra_solucion() { # ARCHIVO SOLUCIÓN
 }
 otra_solucion "${S_ARCHIVOS[3]}" "printf '%s\n' '# mis tareas' '0 8 1 * * /opt/informe.sh' '0,15,30,45 * * * mon-fri /opt/revisa.sh' '30 02 * * 0-7 /opt/copia.sh' > tareas.cron"
 otra_solucion "${S_ARCHIVOS[6]}" "echo 'ana  ALL = ( root ) NOPASSWD : /usr/bin/systemctl restart nginx' > sudoers-ana; chmod 440 sudoers-ana"
+otra_solucion "${SG_ARCHIVOS[5]}" "sed -i -e '/^P[ea]/d' -e '1i permitrootlogin=no\\nPasswordAuthentication no\\nAllowUsers eva\\nAllowUsers ana' sshd_config"
+otra_solucion "${SG_ARCHIVOS[8]}" "printf '%s\\n' '*filter' ':INPUT ACCEPT [0:0]' '-A INPUT --in-interface lo -j ACCEPT' '-A INPUT -m state --state RELATED,ESTABLISHED -j ACCEPT' '-A INPUT -p tcp -m multiport --dports 80,443 -j ACCEPT' '-A INPUT ! -s 1.1.1.1 -j DROP' COMMIT | sed 's/! -s 1.1.1.1/-p tcp -s 10.0.0.0\\/25 --dport 22/; s/22 -j DROP/22 -j ACCEPT\\n-A INPUT -p tcp -s 10.0.0.128\\/25 --dport 22 -j ACCEPT\\n-A INPUT -j REJECT/' > reglas.v4"
+# El simulador de cortafuegos rechaza lo que iptables no aceptaría.
+source "$GB_RAIZ/paquetes/seguridad/_comun.sh"
+reglas() { printf '%s\n' '*filter' ':INPUT DROP [0:0]' "$1" COMMIT > "$TMPDIR/reglas"; leer_reglas "$TMPDIR/reglas"; }
+prueba "cortafuegos: --dport exige -p" 1 reglas '-A INPUT --dport 22 -j ACCEPT'
+prueba "cortafuegos: --dports exige multiport" 1 reglas '-A INPUT -p tcp --dports 80,443 -j ACCEPT'
+prueba "cortafuegos: --ctstate exige conntrack" 1 reglas '-A INPUT --ctstate NEW -j ACCEPT'
+prueba "cortafuegos: opción desconocida" 1 reglas '-A INPUT ! -s 10.0.0.1 -j ACCEPT'
+prueba "cortafuegos: falta -j" 1 reglas '-A INPUT -p tcp --dport 22'
+reglas '-A INPUT -p tcp -s 10.0.0.0/23 --dport 8000:8010 -j ACCEPT'
+prueba "cortafuegos: red y rango dentro" 0 conexion eth0 tcp 10.0.1.9 8005 NEW
+prueba "cortafuegos: red fuera" 1 conexion eth0 tcp 10.0.2.9 8005 NEW
+prueba "cortafuegos: puerto fuera" 1 conexion eth0 tcp 10.0.1.9 8011 NEW
+# Dentro de la partida, ssh-keygen sin -f no llega a ejecutarse.
+prueba "ssh-keygen exige -f" 1 bash -c 'eval "$(sed -n "/^ssh-keygen()/,/^}/p" "$GB_RAIZ/lib/shell.rc")"; ssh-keygen -t ed25519'
 if command -v visudo > /dev/null; then
   prueba "sudoers: la solución tiene sintaxis válida" 0 bash -c 'echo "ana ALL=(root) NOPASSWD: /usr/bin/systemctl restart nginx" | visudo -cf -'
 fi
@@ -404,18 +429,18 @@ prueba "chuleta: solo lo resuelto" 0 test "$(apuntes | tr -cd '\0' | wc -c)" -eq
 ver_chuleta XARGS > "$TMPDIR/chuleta"
 prueba "chuleta: filtra por palabra" 0 test "$(grep -c 'Idea clave' "$TMPDIR/chuleta")" = 1
 calcular_logros
-prueba "logros: solo el primero" 0 test "${CUMPLIDOS[*]}" = '1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0'
+prueba "logros: solo el primero" 0 test "${CUMPLIDOS[*]}" = '1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0'
 prueba "logros: se anuncian" 0 test "$(anunciar_logros | grep -c desbloqueado)" = 1
 prueba "logros: solo una vez" 0 test "$(anunciar_logros | grep -c desbloqueado)" = 0
 for ((i = 1; i <= TOTAL_MISIONES; i++)); do guardar "mision.$i" 100; done
 for ((i = 1; i <= TOTAL_TALLER; i++)); do guardar "taller.$i" 100; done
 for ((i = 0; i < 20; i++)); do guardar "repaso.$i.caja" 3; done
 for ((i = 1; i <= TOTAL_INICIO; i++)); do guardar "inicio.$i" 100; done
-for ((i = 1; i <= 8; i++)); do guardar "git.$i" 100; guardar "permisos.$i" 100; guardar "sistemas.$i" 100; guardar "docker.$i" 100; done
+for ((i = 1; i <= 8; i++)); do guardar "git.$i" 100; guardar "permisos.$i" 100; guardar "sistemas.$i" 100; guardar "docker.$i" 100; guardar "seguridad.$i" 100; done
 guardar historia 1; guardar certificado 1
 guardar aventura2 1; guardar duelo 1; guardar autor 1; guardar examen 70; guardar quiz 100; guardar contrarreloj 700; guardar aventura 1; guardar racha.max 7
 calcular_logros
-prueba "logros: todos" 0 test "${CUMPLIDOS[*]}" = '1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1'
+prueba "logros: todos" 0 test "${CUMPLIDOS[*]}" = '1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1'
 prueba "logros: uno por condición" 0 test "${#LOGROS[@]}" = "${#CUMPLIDOS[@]}"
 prueba "diario: abandonar no cuenta" 1 jugar_diario < <(echo q)
 prueba "diario: no se marca" 0 test "$(leer_punto diario.ultimo)" = 0
@@ -481,6 +506,7 @@ prueba "misión inexistente" 2 bash "$GB_RAIZ/bashgames.sh" --permitir-root misi
 if (( EUID == 0 )); then prueba "rechaza root" 1 bash "$GB_RAIZ/bashgames.sh" aventura; fi
 
 prueba "permisos inexistente" 2 bash "$GB_RAIZ/bashgames.sh" --permitir-root permisos 9
+prueba "seguridad inexistente" 2 bash "$GB_RAIZ/bashgames.sh" --permitir-root seguridad 9
 prueba "sistemas inexistente" 2 bash "$GB_RAIZ/bashgames.sh" --permitir-root sistemas 9
 prueba "aventura inexistente" 2 bash "$GB_RAIZ/bashgames.sh" --permitir-root aventura 3
 prueba "menú: abre y sale" 0 bash "$GB_RAIZ/bashgames.sh" < <(echo 0)
