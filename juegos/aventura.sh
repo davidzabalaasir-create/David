@@ -1,10 +1,11 @@
 # shellcheck shell=bash
-# Aventura: El servidor fantasma. Cinco capítulos en una misma partida.
+# Aventura: El servidor fantasma. Diez capítulos; el avance se guarda.
 # Las claves cambian en cada partida y se guardan en $GB_ESTADO/clave.N
 
-TOTAL_CAPITULOS=5
+TOTAL_CAPITULOS=10
 CAPITULOS=(''
-  'La intrusión' 'El rastro oculto' 'El mensaje cifrado' 'La puerta trasera' 'El fantasma')
+  'La intrusión' 'El rastro oculto' 'El mensaje cifrado' 'La puerta trasera' 'El fantasma'
+  'La cuenta de más' 'La hora del regreso' 'El cambio invisible' 'La foto que no era' 'La última transmisión')
 
 HISTORIA=(''
 'Son las 3:07. El servidor de la empresa responde solo, y nadie está conectado.
@@ -28,20 +29,52 @@ Clave: el nombre de ese archivo.'
 'La puerta trasera ha despertado algo: un proceso llamado fantasma.sh emite por
 un canal secreto. Averigua el canal en su línea de comando y termina el proceso.
 
-Clave: el canal (con el proceso ya terminado).')
+Clave: el canal (con el proceso ya terminado).'
+'Silencio. Pero el fantasma no trabajaba solo: dejó creada una cuenta en
+sistema/etc/passwd con los mismos poderes que root, es decir, con UID 0
+(el UID es el tercer campo).
+
+Clave: el nombre de esa cuenta.'
+'La cuenta tenía una cita. En sistema/etc/cron.d/ hay muchas tareas
+programadas, pero solo una se ejecuta TODOS los días a las 3:07.
+
+Clave: el nombre del script que lanza esa tarea.'
+'El script cambió un solo valor de la configuración. En sistema/etc/ están
+original.conf y actual.conf, con las mismas opciones... pero desordenadas.
+
+Clave: el valor NUEVO de la opción cambiada (solo el número).'
+'La opción apuntaba a sistema/var/fotos/. Todas parecen imágenes .jpg, pero una
+es en realidad un archivo comprimido (tar.gz) con una nota dentro.
+
+Clave: la palabra que contiene la nota.'
+'La nota decía: "Júntame en orden y gira 13 letras". En sistema/var/partes/ hay
+trozos numerados de un mensaje. Únelos en orden NUMÉRICO (parte_2 va antes que
+parte_10) y descifra el resultado, que está en ROT13 (la a es n, la b es o...).
+
+Clave: la última palabra del mensaje.')
 
 PISTAS_CAP_A=(''
   'Compara las IP de las líneas "Failed" con las de las líneas "Accepted".'
   'Los archivos ocultos empiezan por punto. grep -r también los lee.'
   'base64 -d decodifica, y se puede encadenar con tuberías.'
   'find -perm -u=x exige ese bit; puedes combinar varios -perm.'
-  'ps muestra los argumentos completos de cada proceso.')
+  'ps muestra los argumentos completos de cada proceso.'
+  'awk -F: separa por dos puntos y puede comparar un campo con un número.'
+  'En cron, el primer campo son los MINUTOS y el segundo la hora. "Todos los días" son tres asteriscos.'
+  'Si ordenas los dos archivos, diff solo mostrará lo que cambia.'
+  'La extensión no dice nada: mira el contenido. gzip -t comprueba si algo es gzip de verdad.'
+  'sort -V ordena números dentro de nombres, y tr puede sustituir un alfabeto por otro.')
 PISTAS_CAP_B=(''
   "grep Failed logs/auth.log | grep -oE '[0-9]+(\\.[0-9]+){3}' | sort | uniq -c   (y luego lo mismo con Accepted)"
   'grep -rF "LA_IP" sistema/'
   'base64 -d sistema/var/mensaje.b64 | base64 -d'
   'find sistema/opt -type f -perm -u=x -perm -o=w'
-  'ps aux | grep fantasma   (el canal va tras --canal=) y después: pkill -f fantasma.sh')
+  'ps aux | grep fantasma   (el canal va tras --canal=) y después: pkill -f fantasma.sh'
+  "awk -F: '\$3 == 0' sistema/etc/passwd"
+  "grep -rE '^7 3 \* \* \* ' sistema/etc/cron.d"
+  'diff <(sort sistema/etc/original.conf) <(sort sistema/etc/actual.conf)'
+  'for f in sistema/var/fotos/*; do gzip -t "$f" 2>/dev/null && echo "$f"; done   (y luego tar -xzOf ARCHIVO)'
+  "ls sistema/var/partes/* | sort -V | xargs cat | tr 'a-z' 'n-za-m'")
 
 preparar_aventura() {
   local i j lineas=() intruso ruidoso legitimo alias palabra modulo f
@@ -95,6 +128,65 @@ preparar_aventura() {
     case $((i % 3)) in 0) chmod 755 "$f" ;; 1) chmod 646 "$f" ;; 2) chmod 644 "$f" ;; esac
     if [[ ${f##*/} == "$modulo" ]]; then chmod 757 "$f"; fi
   done
+
+  preparar_regreso
+}
+
+# Capítulos 6 a 10.
+preparar_regreso() {
+  local i cuenta guion opcion valor foto palabra final mensaje lineas=() tmp=$GB_ESTADO/nota
+  cuenta=svc$((RANDOM % 900 + 100))
+  guion=tarea_$((RANDOM % 900 + 100)).sh
+  opcion=$((RANDOM % 200 + 1))
+  valor=$((RANDOM % 9000 + 1000))
+  foto=$((RANDOM % 40 + 10))
+  barajar brujula glaciar tormenta amatista horizonte
+  palabra=${BARAJADO[0]}
+  barajar amanecer silencio libertad memoria infinito
+  final=${BARAJADO[0]}
+  echo "$cuenta" > "$GB_ESTADO/clave.6"
+  echo "$guion" > "$GB_ESTADO/clave.7"
+  echo "$valor" > "$GB_ESTADO/clave.8"
+  echo "$palabra" > "$GB_ESTADO/clave.9"
+  echo "$final" > "$GB_ESTADO/clave.10"
+
+  # 6. Cuentas: señuelos con el 0 en otro campo o dentro del número.
+  mkdir -p sistema/etc/cron.d
+  for i in {1..30}; do lineas+=("svc$((i + 1000)):x:$((i * 100)):$((i % 3 ? i : 0)):servicio:/srv/$i:/usr/sbin/nologin"); done
+  lineas+=("$cuenta:x:0:1000:servicio:/srv/x:/bin/bash" 'ana:x:1001:1001:Ana:/home/ana:/bin/bash')
+  barajar "${lineas[@]}"
+  printf '%s\n' 'root:x:0:0:root:/root:/bin/bash' "${BARAJADO[@]}" > sistema/etc/passwd
+
+  # 7. Tareas: señuelos con la hora invertida o que no son diarias.
+  lineas=("7 3 * * * root /opt/$guion")
+  for i in '3 7 * * *' '7 3 * * 1' '7 3 1 * *' '37 3 * * *' '7 13 * * *' '*/7 3 * * *' '0 3 * * *' '7 * * * *' '30 4 * * *'; do
+    lineas+=("$i root /opt/tarea_$((${#lineas[@]} + 10)).sh")
+  done
+  barajar "${lineas[@]}"
+  for i in "${!BARAJADO[@]}"; do
+    printf '# grupo %d\n%s\n' "$i" "${BARAJADO[i]}" > "sistema/etc/cron.d/grupo_$i"
+  done
+
+  # 8. Configuración: el valor original tiene 3 cifras; el nuevo, 4.
+  lineas=()
+  for i in {1..200}; do lineas+=("opcion_$i = $((RANDOM % 900 + 100))"); done
+  barajar "${lineas[@]}"
+  printf '%s\n' "${BARAJADO[@]}" > sistema/etc/original.conf
+  lineas[opcion - 1]="opcion_$opcion = $valor"
+  barajar "${lineas[@]}"
+  printf '%s\n' "${BARAJADO[@]}" > sistema/etc/actual.conf
+
+  # 9. Fotos falsas, y una que es un tar.gz.
+  mkdir -p sistema/var/fotos sistema/var/partes "$tmp"
+  for i in {10..49}; do printf '\xff\xd8\xff\xe0JFIF %d' "$RANDOM" > "sistema/var/fotos/foto_$i.jpg"; done
+  printf 'Júntame en orden y gira 13 letras.\nPalabra: %s\n' "$palabra" > "$tmp/nota.txt"
+  tar -czf "sistema/var/fotos/foto_$foto.jpg" -C "$tmp" nota.txt
+
+  # 10. Mensaje en ROT13, partido en trozos de 3 letras.
+  mensaje=$(tr 'a-z' 'n-za-m' <<< "me has encontrado y ya no quedan sombras mi ultima palabra es $final")
+  for ((i = 0; i * 3 < ${#mensaje}; i++)); do
+    printf '%s' "${mensaje:i * 3:3}" > "sistema/var/partes/parte_$((i + 1))"
+  done
 }
 
 despertar_fantasma() {
@@ -105,10 +197,15 @@ despertar_fantasma() {
 }
 
 accion_mision() {
-  local c
+  local c i
   c=$(leer_estado capitulo)
   titulo "Capítulo $c: ${CAPITULOS[c]}"
   printf '%s\n\n' "${HISTORIA[c]}"
+  if (( c > 1 )); then
+    printf 'Notas del caso:'
+    for ((i = 1; i < c; i++)); do printf ' [%d] %s' "$i" "$(leer_estado "clave.$i")"; done
+    printf '\n\n'
+  fi
   aviso "Órdenes: mision · pista · resolver <clave> · abandonar"
 }
 
@@ -116,6 +213,13 @@ accion_pista() {
   local c
   c=$(leer_estado capitulo)
   dar_pista "${PISTAS_CAP_A[c]}" "${PISTAS_CAP_B[c]}"
+  guardar_avance
+}
+
+guardar_avance() {
+  guardar aventura.capitulo "$(leer_estado capitulo)"
+  guardar aventura.puntos "$(leer_estado puntos)"
+  guardar aventura.pistas "$(leer_estado pistas)"
 }
 
 accion_resolver() {
@@ -123,7 +227,7 @@ accion_resolver() {
   c=$(leer_estado capitulo)
   clave=${1:-}
   if [[ -z $clave ]]; then aviso "Uso: resolver <clave>"; return 1; fi
-  if (( c == 4 )); then clave=${clave##*/}; fi
+  if (( c == 4 || c == 7 )); then clave=${clave##*/}; fi
   if (( c == 5 )); then pid=$(< "$GB_ESTADO/procesos"); fi
 
   if [[ ${clave,,} != "$(leer_estado "clave.$c")" ]]; then
@@ -149,19 +253,35 @@ accion_resolver() {
     return 10
   fi
   echo $((c + 1)) > "$GB_ESTADO/capitulo"
+  guardar_avance
   if (( c + 1 == 5 )); then despertar_fantasma; fi
   accion_mision
 }
 
 jugar_aventura() {
-  local p
+  local p c op
+  c=$(leer_punto aventura.capitulo)
+  if (( c > 1 && c <= TOTAL_CAPITULOS )); then
+    read -r -p "¿Continuar en el capítulo $c? [S/n]: " op || { echo; return 0; }
+    if [[ ${op,,} == n* ]]; then c=0; fi
+  else
+    c=0
+  fi
   crear_partida
   (cd "$GB_DIR" && preparar_aventura) || return 1
+  if (( c > 1 )); then
+    # El escenario es nuevo; las claves anteriores salen en "Notas del caso".
+    echo "$c" > "$GB_ESTADO/capitulo"
+    leer_punto aventura.puntos > "$GB_ESTADO/puntos"
+    leer_punto aventura.pistas > "$GB_ESTADO/pistas"
+    if (( c == 5 )); then despertar_fantasma; fi
+  fi
   abrir_shell aventura
   p=$(leer_estado resultado)
   terminar_partida
-  (( p > 0 )) || { aviso "La investigación queda abierta..."; return 1; }
-  titulo "Caso cerrado: $p/500"
+  (( p > 0 )) || { aviso "La investigación queda abierta. Tu avance se guarda al resolver cada capítulo."; return 1; }
+  guardar aventura.capitulo 0
+  titulo "Caso cerrado: $p/1000"
   echo "El canal enmudece. El servidor vuelve a ser solo un servidor. Por ahora."
   if (( p > $(leer_punto aventura) )); then bien "¡Nuevo récord!"; fi
   guardar_max aventura "$p"
