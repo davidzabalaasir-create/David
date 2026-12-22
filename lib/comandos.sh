@@ -161,8 +161,16 @@ extraer_comandos() {
 }
 
 linea_comando() { # COMANDO EXPLICACIÓN
-  local ancho=$((15 - ${#1}))
-  printf '  %s%s%s%*s%s\n' "$CIAN" "$1" "$FIN" "$((ancho > 1 ? ancho : 1))" '' "$2"
+  local ancho=$((${ANCHO_COMANDO:-15} - ${#1}))
+  ancho=$((ancho > 1 ? ancho : 1))
+  printf '  %s%s%s%*s' "$CIAN" "$1" "$FIN" "$ancho" ''
+  parrafo $((${ANCHO_COMANDO:-15} + 2)) "$2" $((2 + ${#1} + ancho))
+}
+# medir_comandos COMANDO...: ajusta la columna al más largo, sin pasarse.
+medir_comandos() {
+  local c
+  ANCHO_COMANDO=15
+  for c in "$@"; do if ((${#c} + 2 > ANCHO_COMANDO && ${#c} <= 26)); then ANCHO_COMANDO=$((${#c} + 2)); fi; done
 }
 
 # explicar_comandos TEXTO: la lista que acompaña a cada nivel.
@@ -172,7 +180,8 @@ explicar_comandos() {
   if [[ -n ${GB_EXAMEN:-} ]]; then return 0; fi
   extraer_comandos "$1"
   if ((${#COMANDOS_VISTOS[@]} == 0)); then return 0; fi
-  printf '%sComandos que te servirán:%s\n' "$NEGRITA" "$FIN"
+  medir_comandos "${COMANDOS_VISTOS[@]}"
+  insignia 'Comandos que te servirán'
   for c in "${COMANDOS_VISTOS[@]}"; do linea_comando "$c" "${GLOSARIO[$c]}"; done
   echo
 }

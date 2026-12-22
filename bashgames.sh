@@ -11,8 +11,9 @@ GB_DATOS=${XDG_DATA_HOME:-$HOME/.local/share}/bashgames
 GB_TMP=''
 export GB_RAIZ GB_DATOS
 # Cómo se escribe la orden en los mensajes: instalado, se llama "bashgames".
-GB_ORDEN=./bashgames.sh
+GB_ORDEN='bash bashgames.sh' # vale aunque el ZIP pierda los permisos
 if [[ ${0##*/} == bashgames ]]; then GB_ORDEN=bashgames; fi
+if [[ -n ${GB_EN_DOCKER:-} ]]; then GB_ORDEN='bash jugar-en-docker.sh'; fi
 
 # shellcheck source=lib/comun.sh
 source "$GB_RAIZ/lib/comun.sh"
@@ -27,7 +28,7 @@ if [[ ! -e $GB_DATOS && -f ${GB_DATOS%/*}/gamebash/puntos ]]; then
     aviso "He copiado tu progreso de gamebash."
 fi
 
-trap terminar_partida EXIT
+trap 'restaurar_terminal; terminar_partida' EXIT
 trap 'echo; exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
@@ -73,11 +74,12 @@ FIN_AYUDA
 }
 
 RANGOS=('0 Aprendiz' '300 Explorador' '800 Operador' '1500 Administrador' '2200 Gurú' '3800 Maestro' '5500 Leyenda' '7500 Mito' '9000 Titán')
+RANGO_MAXIMO='rango máximo'
 
 # Deja en RANGO, PUNTOS_TOTALES, DESDE y SIGUIENTE_RANGO la situación actual.
 calcular_rango() {
   local total=0 r
-  for r in "mision $TOTAL_MISIONES" "taller $TOTAL_TALLER" "inicio $TOTAL_INICIO" "permisos $TOTAL_PERMISOS" "git $TOTAL_GIT" "sistemas $TOTAL_SISTEMAS" "docker $TOTAL_DOCKER" "seguridad $TOTAL_SEGURIDAD"; do
+  for r in "${NIVELES[@]}"; do
     contar_hechos "${r% *}" "${r#* }"
     total=$((total + PUNTOS))
   done
@@ -91,16 +93,18 @@ calcular_rango() {
   done
 }
 
+# La cabecera del inicio y del progreso: rango, puntos, racha y logros.
 ver_rango() {
-  local total desde siguiente racha
+  local avance="$RANGO_MAXIMO"
   calcular_rango
-  total=$PUNTOS_TOTALES desde=$DESDE siguiente=$SIGUIENTE_RANGO
-  racha=$(leer_racha)
-  printf '  %s%s%s · %d puntos · racha: %s\n' "$NEGRITA$AMARILLO" "$RANGO" "$FIN" "$total" "$(dias "$racha")"
-  if [[ -n $siguiente ]]; then
-    printf '  %s %sfaltan %d para %s%s\n' "$(barra $((total - desde)) $((${siguiente%% *} - desde)) 30)" \
-      "$GRIS" $((${siguiente%% *} - total)) "${siguiente#* }" "$FIN"
+  if [[ -n $SIGUIENTE_RANGO ]]; then
+    avance="$(barra $((PUNTOS_TOTALES - DESDE)) $((${SIGUIENTE_RANGO%% *} - DESDE)) 20) ${GRIS}faltan $((${SIGUIENTE_RANGO%% *} - PUNTOS_TOTALES))$FIN"
   fi
+  calcular_logros
+  contar_logros
+  marco "$NEGRITA${CIAN}BASHGAMES$FIN"$'\t'"$NEGRITA${AMARILLO}PUNTOS $(printf '%06d' "$PUNTOS_TOTALES")$FIN" \
+    "$NEGRITA$RANGO$FIN  $avance" \
+    "Racha: $(dias "$(leer_racha)")"$'\t'"Logros: $REPLY/${#LOGROS[@]}"
 }
 
 # detalle_niveles CLAVE TOTAL / detalle_record CLAVE MÁXIMO: texto para el menú.
@@ -114,25 +118,57 @@ detalle_quiz() {
   if ((${#PENDIENTES[@]})); then printf ' %s↻ %d para repasar%s' "$AMARILLO" "${#PENDIENTES[@]}" "$FIN"; fi
 }
 
+detalle_texto() { printf '%s%s%s' "$GRIS" "$*" "$FIN"; }
+
+# Todos los juegos: sección, orden, nombre y cómo se calcula el detalle.
+# Su número en pantalla es su posición dentro de la sección.
+JUEGOS=(
+  "aprender|inicio|Primeros pasos|niveles inicio $TOTAL_INICIO"
+  "aprender|misiones|Misiones|niveles mision $TOTAL_MISIONES"
+  "aprender|permisos|Permisos especiales|niveles permisos $TOTAL_PERMISOS"
+  "aprender|sistemas|Administrar sistemas|niveles sistemas $TOTAL_SISTEMAS"
+  "aprender|seguridad|SSH y cortafuegos|niveles seguridad $TOTAL_SEGURIDAD"
+  "aprender|git|Git|niveles git $TOTAL_GIT"
+  "aprender|docker|Docker|niveles docker $TOTAL_DOCKER"
+  "aprender|taller|Taller|niveles taller $TOTAL_TALLER"
+  'jugar|historia|Modo historia|texto la campaña completa'
+  'jugar|quiz|Quiz|quiz'
+  'jugar|contrarreloj|Contrarreloj|record contrarreloj 800'
+  'jugar|aventura 1|El servidor fantasma|record aventura 1000'
+  'jugar|aventura 2|El faro apagado|record aventura2 600'
+  'jugar|duelo|Duelo|texto 2 jugadores'
+  'progreso|diario|Sesión diaria|texto unos 10 minutos'
+  'progreso|examen|Examen|record examen 100'
+  'progreso|puntos|Progreso y logros|texto tu ficha completa'
+  'progreso|certificado|Certificado|texto aprueba el examen'
+  'progreso|chuleta|Tu chuleta|texto lo que ya has resuelto'
+  'progreso|comandos|Diccionario|texto qué hace cada comando'
+  'crear|mias|Tus misiones|texto crea, prueba y comparte'
+)
+NIVELES=() # "clave total" de cada juego con niveles
+for juego in "${JUEGOS[@]}"; do if [[ $juego == *'|niveles '* ]]; then NIVELES+=("${juego##*|niveles }"); fi; done
+
+# detalle_juego "FUNCIÓN ARGUMENTOS": el texto de la derecha.
+detalle_juego() {
+  local -a partes
+  read -r -a partes <<< "$1"
+  "detalle_${partes[0]}" "${partes[@]:1}"
+}
+
 ver_puntos() {
-  titulo "Tu progreso"
-  ver_rango
+  local fila nombre detalle grupo
+  echo
   clasificar_preguntas
-  seccion NIVELES
-  opcion '' 'Primeros pasos' "$(detalle_niveles inicio "$TOTAL_INICIO")"
-  opcion '' 'Misiones' "$(detalle_niveles mision "$TOTAL_MISIONES")"
-  opcion '' 'Permisos especiales' "$(detalle_niveles permisos "$TOTAL_PERMISOS")"
-  opcion '' 'Administrar sistemas' "$(detalle_niveles sistemas "$TOTAL_SISTEMAS")"
-  opcion '' 'SSH y cortafuegos' "$(detalle_niveles seguridad "$TOTAL_SEGURIDAD")"
-  opcion '' 'Git' "$(detalle_niveles git "$TOTAL_GIT")"
-  opcion '' 'Docker' "$(detalle_niveles docker "$TOTAL_DOCKER")"
-  opcion '' 'Taller' "$(detalle_niveles taller "$TOTAL_TALLER")"
-  seccion RÉCORDS
-  opcion '' 'Quiz' "$(detalle_quiz)"
-  opcion '' 'Contrarreloj' "$(detalle_record contrarreloj 800)"
-  opcion '' 'El servidor fantasma' "$(detalle_record aventura 1000)"
-  opcion '' 'El faro apagado' "$(detalle_record aventura2 600)"
-  opcion '' 'Examen' "$(detalle_record examen 100)"
+  ver_rango
+  for grupo in niveles récords; do
+    if [[ $grupo == niveles ]]; then seccion Niveles; else seccion Récords; fi
+    for fila in "${JUEGOS[@]}"; do
+      IFS='|' read -r _ _ nombre detalle <<< "$fila"
+      case $grupo:$detalle in
+        niveles:niveles* | récords:quiz | récords:record*) opcion '' "$nombre" "$(detalle_juego "$detalle")" ;;
+      esac
+    done
+  done
   ver_logros
 }
 
@@ -240,64 +276,83 @@ abrir_juego() { # JUEGO [ARGUMENTOS]
   esac
 }
 
-# El orden de MENU es el de los números que se ven en pantalla.
-MENU=('' inicio misiones permisos sistemas seguridad git docker taller historia quiz contrarreloj 'aventura 1' 'aventura 2' duelo diario examen puntos certificado chuleta comandos mias)
+SECCIONES=(aprender jugar progreso crear)
+SECCIONES_NOMBRES=(Aprender Jugar Progreso Crear)
 
+# La portada: dónde estás, por dónde seguir y las cuatro secciones.
 menu() {
-  local op juego=()
+  local i r juego hechos total ocupadas nuevos
   while true; do
-    limpiar
-    medir_pantalla
-    logo
-    espacio
-    ver_rango
-    anunciar_logros
     clasificar_preguntas
     recomendar
-    seccion APRENDER
-    opcion 1 'Primeros pasos' "$(detalle_niveles inicio "$TOTAL_INICIO")"
-    opcion 2 'Misiones' "$(detalle_niveles mision "$TOTAL_MISIONES")"
-    opcion 3 'Permisos especiales' "$(detalle_niveles permisos "$TOTAL_PERMISOS")"
-    opcion 4 'Administrar sistemas' "$(detalle_niveles sistemas "$TOTAL_SISTEMAS")"
-    opcion 5 'SSH y cortafuegos' "$(detalle_niveles seguridad "$TOTAL_SEGURIDAD")"
-    opcion 6 'Git' "$(detalle_niveles git "$TOTAL_GIT")"
-    opcion 7 'Docker' "$(detalle_niveles docker "$TOTAL_DOCKER")"
-    opcion 8 'Taller' "$(detalle_niveles taller "$TOTAL_TALLER")"
-    seccion JUGAR
-    opcion 9 'Modo historia' "${GRIS}la campaña completa$FIN"
-    opcion 10 'Quiz' "$(detalle_quiz)"
-    opcion 11 'Contrarreloj' "$(detalle_record contrarreloj 800)"
-    opcion 12 'El servidor fantasma' "$(detalle_record aventura 1000)"
-    opcion 13 'El faro apagado' "$(detalle_record aventura2 600)"
-    opcion 14 'Duelo' "${GRIS}2 jugadores$FIN"
-    seccion 'TU PROGRESO'
-    opcion 15 'Sesión diaria' "${GRIS}unos 10 minutos$FIN"
-    opcion 16 'Examen' "$(detalle_record examen 100)"
-    opcion 17 'Progreso y logros'
-    opcion 18 'Certificado' "${GRIS}aprueba el examen$FIN"
-    opcion 19 'Tu chuleta' "${GRIS}lo que ya has resuelto$FIN"
-    opcion 20 'Diccionario' "${GRIS}qué hace cada comando$FIN"
-    seccion CREAR
-    opcion 21 'Tus misiones' "${GRIS}crea, prueba y comparte$FIN"
-    espacio
-    opcion 0 'Salir'
-    espacio
-    printf '  %sEnter → %s%s\n' "$NEGRITA$VERDE" "${SIGUIENTE[2]}" "$FIN"
-    espacio
-    read -r -p 'Elige: ' op || { echo; return 0; }
-    PAUSAR=1
-    COMPACTO=0
-    if [[ -z $op ]]; then
-      abrir_juego "${SIGUIENTE[0]}" "${SIGUIENTE[1]}"
-    elif [[ $op == 0 ]]; then
-      return 0
-    elif [[ $op =~ ^[1-9][0-9]?$ ]] && ((op < ${#MENU[@]})); then
-      read -r -a juego <<< "${MENU[op]}"
-      abrir_juego "${juego[@]}"
-    else
-      mal "Opción no válida."
+    limpiar
+    medir_pantalla
+    ocupadas=8
+    echo
+    if ((FILAS >= 32)); then logo; ocupadas=14; fi
+    ver_rango
+    echo
+    nuevos=$(anunciar_logros)
+    if [[ -n $nuevos ]]; then
+      printf '%s\n\n' "$nuevos"
+      mapfile -t r <<< "$nuevos"
+      ocupadas=$((ocupadas + ${#r[@]} + 1))
     fi
-    # Las listas de niveles ya se cierran con "Volver".
+    hechos=0 total=0
+    for juego in "${NIVELES[@]}"; do
+      contar_hechos "${juego% *}" "${juego#* }"
+      hechos=$((hechos + HECHOS)) total=$((total + ${juego#* }))
+    done
+    nuevo_menu
+    ANCHO_OPCION=12
+    agregar c "$NEGRITA${VERDE}Continuar$FIN" "${SIGUIENTE[2]}"
+    agregar '' ''
+    agregar 1 Aprender "$(barra "$hechos" "$total") $hechos/$total niveles"
+    agregar 2 Jugar "${GRIS}historia, quiz, contrarreloj, aventuras y duelo$FIN"
+    agregar 3 Progreso "${GRIS}sesión diaria, examen, logros y chuleta$FIN"
+    agregar 4 Crear "${GRIS}tus propias misiones$FIN"
+    agregar '' ''
+    agregar 0 Salir
+    ANCHO_OPCION=''
+    elegir c "$ocupadas" || return 0
+    PAUSAR=1
+    case $ELEGIDA in
+      0) return 0 ;;
+      '') pausa ;;
+      c)
+        abrir_juego "${SIGUIENTE[0]}" "${SIGUIENTE[1]}"
+        # Las listas de niveles ya se cierran con "Volver".
+        if ((PAUSAR)); then pausa; fi
+        ;;
+      *) i=$((ELEGIDA - 1)); menu_seccion "${SECCIONES[i]}" "${SECCIONES_NOMBRES[i]}" || return 0 ;;
+    esac
+  done
+}
+
+menu_seccion() { # SECCIÓN NOMBRE
+  local fila seccion orden nombre detalle ordenes_juego marcada=1 partes
+  while true; do
+    clasificar_preguntas
+    limpiar
+    titulo "$2"
+    nuevo_menu
+    ordenes_juego=('')
+    for fila in "${JUEGOS[@]}"; do
+      IFS='|' read -r seccion orden nombre detalle <<< "$fila"
+      if [[ $seccion != "$1" ]]; then continue; fi
+      ordenes_juego+=("$orden")
+      agregar $((${#ordenes_juego[@]} - 1)) "$nombre" "$(detalle_juego "$detalle")"
+    done
+    agregar 0 Volver
+    elegir "$marcada" 6 || return 1
+    PAUSAR=1
+    if [[ $ELEGIDA == 0 ]]; then return 0; fi
+    if [[ -n $ELEGIDA ]]; then
+      marcada=$ELEGIDA
+      read -r -a partes <<< "${ordenes_juego[ELEGIDA]}"
+      limpiar
+      abrir_juego "${partes[@]}"
+    fi
     if ((PAUSAR)); then pausa; fi
   done
 }

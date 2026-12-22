@@ -19,7 +19,7 @@ prueba "instala" 0 instalar
 prueba "avisa si falta en el PATH" 0 bash -c 'bash "$GB_RAIZ/instalar.sh" | grep -q "export PATH"'
 prueba "funciona desde otra carpeta" 0 bash -c 'cd / && "$HOME/.local/bin/bashgames" puntos'
 prueba "la ayuda usa el nombre instalado" 0 bash -c '"$HOME/.local/bin/bashgames" --help | grep -q "^Uso: bashgames "'
-prueba "sin instalar, usa el nombre del archivo" 0 bash -c 'bash "$GB_RAIZ/bashgames.sh" --help | grep -q "^Uso: ./bashgames.sh "'
+prueba "sin instalar, usa el nombre del archivo" 0 bash -c 'bash "$GB_RAIZ/bashgames.sh" --help | grep -q "^Uso: bash bashgames.sh "'
 
 # Actualizar: quita lo que sobra de la versión anterior y conserva el progreso.
 mkdir -p "$HOME/.local/share/bashgames"
@@ -45,7 +45,9 @@ prueba "completa tus misiones" 0 test "$(completar mias probar g)" = gatos
 prueba "completa todos los juegos del menú" 0 bash -c '
   source "$1"
   COMP_WORDS=(bashgames "") COMP_CWORD=1; _bashgames
-  for j in $(sed -n "s/^MENU=(.. \(.*\))/\1/p" "$GB_RAIZ/bashgames.sh" | tr -d "\047" | tr " " "\n" | grep "[a-z]"); do
+  lista=$(sed -n "s/^  .\(aprender\|jugar\|progreso\|crear\)|\([a-z]*\).*/\2/p" "$GB_RAIZ/bashgames.sh")
+  [[ $(wc -l <<< "$lista") -ge 21 ]] || { echo "no leo la lista de juegos"; exit 1; }
+  for j in $lista; do
     [[ " ${COMPREPLY[*]} " == *" $j "* ]] || { echo "falta $j"; exit 1; }
   done' _ "$C"
 for f in "$GB_RAIZ"/juegos/{inicio,misiones,taller,paquete}.sh; do source "$f"; done
@@ -68,6 +70,14 @@ echo mío > "$B"
 prueba "orden ajena: no instala" 1 instalar
 prueba "orden ajena: intacta" 0 grep -qx mío "$B"
 prueba "orden ajena: no deja nada a medias" 1 test -e "$D"
+
+# Al descomprimir un ZIP se pueden perder los permisos de ejecución.
+prueba "zip: funciona sin permisos de ejecución" 0 bash -c '
+  copia="$TMPDIR/desde zip"
+  mkdir "$copia" && cp -R "$GB_RAIZ"/{bashgames.sh,instalar.sh,README.md,lib,juegos,paquetes} "$copia"/ || exit 1
+  find "$copia" -type f -exec chmod a-x {} + || exit 1
+  bash "$copia/bashgames.sh" puntos | grep -q Récords || exit 1
+  printf "%s\n" "pwd" "comprobar" "abandonar" | bash "$copia/bashgames.sh" git 1 2>&1 | grep -q "Todavía\|✘"'
 
 echo "Pruebas del instalador: $ok correctas, $ko fallidas"
 ((ko == 0))

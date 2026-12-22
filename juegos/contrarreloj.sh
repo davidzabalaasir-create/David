@@ -96,14 +96,14 @@ ejecutar_reto() {
 
 salida_normal() { awk '{$1 = $1; print}' "$GB_ESTADO/salida" | tr -d '\0'; }
 
-# jugar_reto ÍNDICE ENCABEZADO: deja en GANADO los puntos (0 si no lo resuelve).
+# jugar_reto ÍNDICE: deja en GANADO los puntos (0 si no lo resuelve).
 # Devuelve 1 si el jugador abandona.
 jugar_reto() {
   local cmd esperado limite resta
   GANADO=0
   ejecutar_reto "${RETOS[$1 * 2 + 1]}" 5
   esperado=$(salida_normal)
-  printf '\n%s%s %s%s\n' "$NEGRITA" "$2" "${RETOS[$1 * 2]}" "$FIN"
+  printf '\n%s%s%s\n' "$NEGRITA" "${RETOS[$1 * 2]}" "$FIN"
   limite=$((SECONDS + SEGUNDOS_POR_RETO))
   while resta=$((limite - SECONDS)); ((resta > 0)); do
     cmd=''
@@ -143,7 +143,7 @@ comandos_de_retos() {
 }
 
 jugar_contrarreloj() {
-  local total=$((${#RETOS[@]} / 2)) indices=() i n=0 puntos=0
+  local total=$((${#RETOS[@]} / 2)) indices=() i n=0 puntos=0 historial=''
   RETOS_FALLADOS=()
   for ((i = 0; i < total; i++)); do indices+=("$i"); done
   barajar "${indices[@]}"
@@ -161,16 +161,20 @@ jugar_contrarreloj() {
 
   for i in "${indices[@]}"; do
     n=$((n + 1))
-    jugar_reto "$i" "$n/$RETOS_POR_PARTIDA." || { aviso "Contrarreloj abandonado."; terminar_partida; return 1; }
+    marcador "Reto $n/$RETOS_POR_PARTIDA" "$puntos" "$historial" "$RETOS_POR_PARTIDA"
+    jugar_reto "$i" || { aviso "Contrarreloj abandonado."; terminar_partida; return 1; }
     puntos=$((puntos + GANADO))
+    historial+=$((GANADO > 0))
     if ((GANADO == 0)); then RETOS_FALLADOS+=("$i"); fi
     printf '  Una solución: %s\n' "${RETOS[i * 2 + 1]}"
   done
   terminar_partida
-  titulo "Resultado: $puntos/$((RETOS_POR_PARTIDA * 100))"
   if [[ -z ${SIN_RECORD:-} ]]; then
-    if (( puntos > $(leer_punto contrarreloj) )); then bien "¡Nuevo récord!"; fi
+    pantalla_final Resultado "$puntos" $((RETOS_POR_PARTIDA * 100)) "$(leer_punto contrarreloj)"
     guardar_max contrarreloj "$puntos"
+  else
+    pantalla_final Resultado "$puntos" $((RETOS_POR_PARTIDA * 100))
   fi
   if (( puntos > 0 )); then anotar_racha; fi
+  cerrar_partida
 }

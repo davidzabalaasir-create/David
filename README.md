@@ -4,9 +4,17 @@
 
 Mini juegos para aprender Linux en una terminal de verdad: desde cero hasta nivel avanzado.
 
+![Portada, misión, quiz y final de partida](docs/captura.png)
+
+1. [Descarga el ZIP](https://github.com/davidzabalaasir-create/david/archive/refs/heads/main.zip) y descomprímelo.
+2. Abre una terminal en esa carpeta.
+3. Arranca el juego:
+
 ```bash
-./bashgames.sh
+bash bashgames.sh
 ```
+
+Muévete con las flechas y Enter, o escribe el número. `q` vuelve atrás.
 
 | | Juego | Comando | En qué consiste |
 |---|---|---|---|
@@ -32,7 +40,22 @@ Mini juegos para aprender Linux en una terminal de verdad: desde cero hasta nive
 | | Diccionario | `comandos [palabra]` | Qué hace cada comando |
 | **Crear** | Tus misiones | `mias` | Crea, prueba y comparte tus propias misiones |
 
-Cada comando va detrás de `./bashgames.sh`, por ejemplo `./bashgames.sh git 3`. En el menú, Enter te lleva al siguiente paso recomendado.
+Cada comando va detrás de `bash bashgames.sh`, por ejemplo `bash bashgames.sh git 3`. En el menú, Enter te lleva al siguiente paso recomendado.
+
+### Jugar en Docker (lo más seguro)
+
+```bash
+bash jugar-en-docker.sh            # igual que bashgames.sh, dentro de un contenedor
+bash jugar-en-docker.sh --quitar   # borra la imagen y conserva tu progreso
+```
+
+El contenedor no tiene red, ni privilegios, ni acceso a tus archivos: si te equivocas, solo se estropea él. La primera vez descarga unos 100 MB. El progreso se guarda en el volumen `progreso-bashgames`, separado del que tengas fuera. Lo único que no se puede jugar ahí son las misiones de Docker.
+
+Para sacar tu certificado:
+
+```bash
+docker run --rm --entrypoint cat -v progreso-bashgames:/d:ro bashgames /d/certificado-bashgames.html > certificado.html
+```
 
 ### Instalar
 
@@ -57,17 +80,17 @@ Dentro de una partida: `mision` (repite el enunciado), `comandos` (la lista expl
 ### Crea tus misiones
 
 ```bash
-./bashgames.sh mias nueva mis-gatos    # crea un ejemplo que ya funciona
-./bashgames.sh mias probar mis-gatos   # comprueba que tiene solución
-./bashgames.sh mias mis-gatos          # juégala
-./bashgames.sh mias instalar ARCHIVO   # añade la de otra persona
+bash bashgames.sh mias nueva mis-gatos    # crea un ejemplo que ya funciona
+bash bashgames.sh mias probar mis-gatos   # comprueba que tiene solución
+bash bashgames.sh mias mis-gatos          # juégala
+bash bashgames.sh mias instalar ARCHIVO   # añade la de otra persona
 ```
 
 El ejemplo explica cada parte. Las misiones de Git, Docker, sistemas, seguridad y permisos (`paquetes/`) usan el mismo formato.
 
 ### Seguridad
 
-**No es un entorno aislado:** los comandos se ejecutan de verdad, con tus permisos. Cada partida usa una carpeta temporal que se borra al salir; no trabajes fuera de ella. Por eso el juego no arranca como root (salvo con `--permitir-root`; el quiz sí funciona).
+**Fuera de Docker no hay aislamiento:** los comandos se ejecutan de verdad, con tus permisos. Cada partida usa una carpeta temporal que se borra al salir; no trabajes fuera de ella. Por eso el juego no arranca como root (salvo con `--permitir-root`; el quiz sí funciona).
 
 **Las misiones de administración** trabajan con copias de los archivos del sistema: no tocan tus usuarios, servicios ni discos.
 
@@ -88,7 +111,9 @@ El progreso y tus misiones se guardan en `~/.local/share/bashgames/`. Si jugabas
 ```bash
 bash tests/test.sh
 bash tests/instalar.sh
-bash tests/docker.sh   # solo con Docker en marcha
+bash tests/ui.sh
+bash tests/docker.sh       # estas dos, solo con Docker en marcha
+bash tests/contenedor.sh
 ```
 
 GitHub las ejecuta con cada cambio, en Linux y en macOS (`.github/workflows/pruebas.yml`).

@@ -458,7 +458,7 @@ prueba "historia: empieza en el primer paso" 0 test "$H_CAPITULO $H_PROXIMO" = '
 for ((i = 1; i <= 7; i++)); do guardar "inicio.$i" 80; done
 capitulo_actual
 prueba "historia: se desbloquea el capítulo 2" 0 test "$H_CAPITULO $H_PROXIMO" = '2 inicio:8'
-prueba "historia: no deja saltar capítulos" 0 test "$(jugar_historia < <(printf '5\n0\n') | grep -c 'sigue bloqueado')" = 1
+prueba "historia: no deja saltar capítulos" 0 test "$(jugar_historia < <(printf '5\n0\n') | grep -c 'no válida')" = 1
 for paso in $(printf '%s ' "${H_PASOS[@]}"); do
   case $paso in misiones:*) guardar "mision.${paso#*:}" 60 ;; aventura:1) guardar aventura 1 ;; aventura:2) guardar aventura2 1 ;; examen) ;; *) guardar "${paso/:/.}" 60 ;; esac
 done

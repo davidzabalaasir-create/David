@@ -102,20 +102,20 @@ capitulo_actual() {
 
 ver_capitulo() {
   local paso marca
-  titulo "Capítulo $1 · ${H_TITULOS[$1]}"
-  printf '%s\n\n' "${H_TEXTOS[$1]}"
   contar_capitulo "$1"
+  titulo "Capítulo $1 · ${H_TITULOS[$1]}" "$H_HECHOS/$H_TOTAL"
+  printf '%s\n\n' "${H_TEXTOS[$1]}"
   for paso in ${H_PASOS[$1]}; do
-    if paso_hecho "$paso"; then marca="$VERDE ✔ "
-    elif [[ $paso == "$H_PROXIMO" ]]; then marca="$NEGRITA → "
-    elif paso_disponible "$paso"; then marca="$GRIS · $FIN"
-    else marca="$GRIS – "; fi
+    if paso_hecho "$paso"; then marca="$VERDE $SI "
+    elif [[ $paso == "$H_PROXIMO" ]]; then marca="$NEGRITA$AMARILLO $SIGUE "
+    elif paso_disponible "$paso"; then marca="$GRIS $HUECO $FIN"
+    else marca="$GRIS - "; fi
     printf '  %s%s%s\n' "$marca" "$(nombre_paso "$paso")" "$FIN"
   done
 }
 
 jugar_historia() {
-  local c op actual total=$((${#H_TITULOS[@]} - 1))
+  local c actual total=$((${#H_TITULOS[@]} - 1))
   # shellcheck disable=SC2034
   PAUSAR=0
   guardar historia.abierta 1
@@ -123,45 +123,53 @@ jugar_historia() {
     capitulo_actual
     actual=$H_CAPITULO
     limpiar
-    titulo 'Modo historia'
-    for ((c = 1; c <= total; c++)); do
-      if [[ -z $actual || $c -le $actual ]]; then
-        contar_capitulo "$c"
-        opcion "$c" "${H_TITULOS[c]}" "$(barra "$H_HECHOS" "$H_TOTAL") $H_HECHOS/$H_TOTAL"
-      else
-        opcion '·' "${GRIS}Bloqueado$FIN" "${GRIS}termina antes el capítulo $((c - 1))$FIN"
-      fi
-    done
+    titulo 'Modo historia' "${actual:+Capítulo $actual de $total}"
     if [[ -z $actual ]]; then
-      seccion FINAL
       printf '%s\n' "$H_FINAL"
       if (($(leer_punto historia) == 0)); then
         guardar historia 1
         anotar_racha
       fi
-      printf '\nConsigue tu diploma con: %s certificado\n' "${GB_ORDEN:-./bashgames.sh}"
+      printf '\nConsigue tu diploma con: %s certificado\n\n' "${GB_ORDEN:-bash bashgames.sh}"
+    else
+      avisar_real
     fi
-    printf '\n'
-    opcion 0 Volver
-    printf '\n%s%s%s\n\n' "$GRIS" "$AVISO_REAL" "$FIN"
-    read -r -p "Elige${actual:+ [Enter = seguir en el capítulo $actual]}: " op || { echo; return 0; }
-    op=${op:-${actual:-0}}
-    if [[ $op == 0 ]]; then return 0; fi
-    if [[ ! $op =~ ^[1-9]$ ]] || ((op > total)); then mal "Opción no válida."; pausa; continue; fi
-    if [[ -n $actual ]] && ((op > actual)); then mal "Ese capítulo sigue bloqueado."; pausa; continue; fi
+    nuevo_menu
+    for ((c = 1; c <= total; c++)); do
+      if [[ -z $actual || $c -le $actual ]]; then
+        contar_capitulo "$c"
+        agregar "$c" "${H_TITULOS[c]}" "$(barra "$H_HECHOS" "$H_TOTAL") $H_HECHOS/$H_TOTAL"
+      else
+        # Sin clave: se ve, pero no se puede elegir.
+        agregar '' "${GRIS}Capítulo $c, bloqueado$FIN" "${GRIS}termina antes el $((c - 1))$FIN"
+      fi
+    done
+    agregar 0 Volver
+    elegir "${actual:-0}" 8 || return 0
+    if [[ $ELEGIDA == 0 ]]; then return 0; fi
+    if [[ -n $ELEGIDA ]]; then jugar_capitulo "$ELEGIDA"; fi
+  done
+}
+
+# Enseña un capítulo y sigue por su próximo paso hasta terminarlo o salir.
+jugar_capitulo() {
+  local nivel
+  while true; do
     limpiar
-    ver_capitulo "$op"
+    ver_capitulo "$1"
+    echo
     if [[ -z $H_PROXIMO ]]; then
-      echo
       bien "Capítulo completado."
       pausa
-      continue
+      return
     fi
-    printf '\n'
-    read -r -p "Enter para jugar → $(nombre_paso "$H_PROXIMO") (0 para volver): " op || { echo; return 0; }
-    if [[ -n $op ]]; then continue; fi
-    c=${H_PROXIMO#"${H_PROXIMO%%:*}"}
-    abrir_juego "${H_PROXIMO%%:*}" "${c#:}"
+    nuevo_menu
+    agregar 1 "Jugar $SIGUE $(nombre_paso "$H_PROXIMO")"
+    agregar 0 Volver
+    elegir 1 || return
+    if [[ $ELEGIDA != 1 ]]; then return; fi
+    nivel=${H_PROXIMO#"${H_PROXIMO%%:*}"}
+    abrir_juego "${H_PROXIMO%%:*}" "${nivel#:}"
     # shellcheck disable=SC2034
     PAUSAR=0
     pausa

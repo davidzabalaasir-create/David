@@ -210,12 +210,14 @@ comprobar_taller() {
 }
 
 accion_mision() {
-  titulo "Taller $GB_MISION: ${T_NOMBRES[GB_MISION]}"
-  printf '%s\n\n%sEl script:%s\n' "${T_TEXTOS[GB_MISION]}" "$NEGRITA" "$FIN"
+  titulo "Taller $GB_MISION: ${T_NOMBRES[GB_MISION]}" "vale $(puntos_con_pistas)"
+  printf '%s\n' "${T_TEXTOS[GB_MISION]}"
+  seccion 'El script'
   sed 's/^/    /' "${T_ARCHIVOS[GB_MISION]}" 2> /dev/null
   echo
   accion_comandos
-  aviso "Edítalo con nano o vim. Órdenes: mision · comandos · pista · comprobar · reiniciar · abandonar"
+  aviso "Edítalo con nano o vim."
+  ordenes comprobar "pista -20" comandos mision reiniciar abandonar
 }
 accion_comandos() { explicar_comandos "${T_SOLUCIONES[GB_MISION]}"; }
 accion_pista() { dar_pista "${T_PISTAS_A[GB_MISION]}" "${T_PISTAS_B[GB_MISION]}"; }
@@ -241,9 +243,8 @@ jugar_arreglo() {
   terminar_partida
   ((p > 0)) || { aviso "Script sin arreglar."; return 1; }
   completar_nivel "taller.$1" "$p"
-  bien "¡Script arreglado! +$p puntos  $(estrellas "$p")"
-  printf '\n'
-  mostrar_apunte "${T_NOMBRES[$1]}" "${T_SOLUCIONES[$1]}" "${T_LECCIONES[$1]}"
+  pantalla_nivel '¡Script arreglado!' "$p" "$ANTERIOR" "${T_NOMBRES[$1]}" "${T_SOLUCIONES[$1]}" "${T_LECCIONES[$1]}"
+  cerrar_partida
 }
 
 jugar_taller() {

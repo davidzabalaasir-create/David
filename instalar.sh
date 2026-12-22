@@ -39,7 +39,7 @@ instalar() {
   comprobar_propios
   mkdir -p "$nuevo" "$(dirname "$ENLACE")" "$(dirname "$COMPLETADO")" || fallo "No puedo crear las carpetas."
   # La copia se completa aparte: si algo falla, la versión anterior sigue intacta.
-  if ! cp -R "$ORIGEN"/{bashgames.sh,instalar.sh,README.md,lib,juegos,paquetes} "$nuevo"/ || ! touch "$nuevo/$MARCA"; then
+  if ! cp -R "$ORIGEN"/{bashgames.sh,instalar.sh,README.md,docs,lib,juegos,paquetes} "$nuevo"/ || ! touch "$nuevo/$MARCA"; then
     rm -rf "$nuevo"
     fallo "No he podido copiar los archivos."
   fi

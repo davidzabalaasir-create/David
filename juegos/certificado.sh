@@ -14,7 +14,7 @@ fecha_larga() {
 }
 
 hacer_certificado() { # [NOMBRE]
-  local nombre=${1:-} archivo=$PWD/certificado-bashgames.html nota niveles=0 total=0 r i logros=0 estrella marca='<!-- certificado de BashGames -->'
+  local nombre=${1:-} archivo=$PWD/certificado-bashgames.html nota niveles=0 total=0 r logros estrella marca='<!-- certificado de BashGames -->'
   nota=$(leer_punto examen)
   if ((nota < 50)); then
     mal "Para conseguirlo tienes que aprobar el examen (50 o más). Tu mejor nota: $nota."
@@ -29,14 +29,15 @@ hacer_certificado() { # [NOMBRE]
   if [[ ! -w $PWD ]]; then mal "No puedo escribir en $PWD. Ejecútame desde otra carpeta."; return 1; fi
   if [[ -z $nombre ]]; then read -r -p '¿A nombre de quién? ' nombre || { echo; return 1; }; fi
   if [[ -z ${nombre//[[:space:]]/} ]]; then mal "Hace falta un nombre."; return 1; fi
-  for r in "inicio $TOTAL_INICIO" "mision $TOTAL_MISIONES" "permisos $TOTAL_PERMISOS" "sistemas $TOTAL_SISTEMAS" "seguridad $TOTAL_SEGURIDAD" "git $TOTAL_GIT" "docker $TOTAL_DOCKER" "taller $TOTAL_TALLER"; do
+  for r in "${NIVELES[@]}"; do
     contar_hechos "${r% *}" "${r#* }"
     niveles=$((niveles + HECHOS)) total=$((total + ${r#* }))
   done
   guardar certificado 1
   calcular_rango
   calcular_logros
-  for i in "${CUMPLIDOS[@]}"; do logros=$((logros + i)); done
+  contar_logros
+  logros=$REPLY
   estrella=$(estrellas $((nota >= 90 ? 100 : nota >= 70 ? 80 : 50)))
   if ! cat > "$archivo" <<FIN_HTML
 <!DOCTYPE html>

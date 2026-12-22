@@ -152,22 +152,41 @@ clasificar_preguntas() {
   done
 }
 
-# Muestra una pregunta y deja 1 o 0 en ACIERTO. Devuelve 1 si el jugador sale.
-preguntar() { # PREGUNTA ETIQUETA
-  local b=$(($1 * 6)) resp opciones
-  barajar "${PREGUNTAS[@]:b + 1:4}"
-  opciones=("${BARAJADO[@]}")
-  printf '\n%s%s %s%s\n' "$NEGRITA" "$2" "${PREGUNTAS[b]}" "$FIN"
-  printf '  a) %s\n  b) %s\n  c) %s\n  d) %s\n' "${opciones[@]}"
+# Lee a, b, c o d y deja 0-3 en LETRA. Devuelve 1 si el jugador sale.
+leer_letra() {
   while true; do
-    read -r -p 'Respuesta (a-d): ' resp || { echo; return 1; }
-    case ${resp,,} in
-      a) resp=0 ;; b) resp=1 ;; c) resp=2 ;; d) resp=3 ;;
+    read -r -p 'Respuesta (a-d): ' LETRA || { echo; return 1; }
+    case ${LETRA,,} in
+      a) LETRA=0 ;; b) LETRA=1 ;; c) LETRA=2 ;; d) LETRA=3 ;;
       q) return 1 ;;
       *) mal "Escribe a, b, c o d."; continue ;;
     esac
-    break
+    return 0
   done
+}
+
+# Muestra una pregunta y deja 1 o 0 en ACIERTO. Devuelve 1 si el jugador sale.
+preguntar() { # PREGUNTA
+  local b=$(($1 * 6)) resp opciones largo=0 letras=(a b c d)
+  barajar "${PREGUNTAS[@]:b + 1:4}"
+  opciones=("${BARAJADO[@]}")
+  printf '\n%s%s%s\n\n' "$NEGRITA" "${PREGUNTAS[b]}" "$FIN"
+  medir_pantalla
+  for resp in "${opciones[@]}"; do if ((${#resp} > largo)); then largo=${#resp}; fi; done
+  # Con flechas solo si cada respuesta cabe en una línea: ninguna debe verse cortada.
+  if es_interactivo && ((largo < COLUMNAS - 12)); then
+    nuevo_menu
+    for resp in 0 1 2 3; do agregar "${letras[resp]}" "${opciones[resp]}"; done
+    agregar q "${GRIS}Salir$FIN"
+    # Sin nada marcado al empezar: Enter no responde por accidente.
+    elegir '' || return 1
+    if [[ $ELEGIDA == q ]]; then return 1; fi
+    case $ELEGIDA in a) resp=0 ;; b) resp=1 ;; c) resp=2 ;; d) resp=3 ;; esac
+  else
+    printf '  a) %s\n  b) %s\n  c) %s\n  d) %s\n' "${opciones[@]}"
+    leer_letra || return 1
+    resp=$LETRA
+  fi
   if [[ ${opciones[resp]} == "${PREGUNTAS[b + 1]}" ]]; then
     ACIERTO=1
     bien "¡Correcto!"
@@ -175,12 +194,12 @@ preguntar() { # PREGUNTA ETIQUETA
     ACIERTO=0
     mal "Era: ${PREGUNTAS[b + 1]}"
   fi
-  printf '  %s\n' "${PREGUNTAS[b + 5]}"
+  parrafo 2 "${PREGUNTAS[b + 5]}"
   explicar_mencionados "${PREGUNTAS[b]} ${PREGUNTAS[b + 1]}"
 }
 
 jugar_quiz() {
-  local indices=() cola=() i n=0 puntos=0
+  local indices=() cola=() i n=0 puntos=0 historial=''
   # Primero lo que toca repasar, luego lo nuevo y, si falta, lo ya aprendido.
   clasificar_preguntas
   barajar "${PENDIENTES[@]}"; indices+=("${BARAJADO[@]}")
@@ -188,28 +207,33 @@ jugar_quiz() {
   barajar "${ADELANTADAS[@]}"; indices+=("${BARAJADO[@]}")
   indices=("${indices[@]:0:PREGUNTAS_POR_PARTIDA}")
 
-  titulo "Quiz de comandos"
+  titulo "Quiz de comandos" "${#NUEVAS[@]} sin ver"
   echo "$PREGUNTAS_POR_PARTIDA preguntas, 10 puntos cada una. Escribe q para salir."
   echo "Para repasar hoy: ${#PENDIENTES[@]} · Nuevas: ${#NUEVAS[@]}"
   for i in "${indices[@]}"; do
     n=$((n + 1))
-    preguntar "$i" "$n." || { aviso "Quiz abandonado."; return 1; }
+    marcador "Pregunta $n/$PREGUNTAS_POR_PARTIDA" "$puntos" "$historial" "$PREGUNTAS_POR_PARTIDA"
+    preguntar "$i" || { aviso "Quiz abandonado."; return 1; }
     # Acertar antes de tiempo no alarga la espera: aún no demuestra memoria.
     if (( ! ACIERTO )) || [[ " ${ADELANTADAS[*]} " != *" $i "* ]]; then anotar_respuesta "$i" "$ACIERTO"; fi
     if (( ACIERTO )); then puntos=$((puntos + 10)); else cola+=("$i"); fi
+    historial+="$ACIERTO"
   done
-  titulo "Resultado: $puntos/$((PREGUNTAS_POR_PARTIDA * 10))"
   if [[ -z ${SIN_RECORD:-} ]]; then
-    if (( puntos > $(leer_punto quiz) )); then bien "¡Nuevo récord!"; fi
+    pantalla_final Resultado "$puntos" $((PREGUNTAS_POR_PARTIDA * 10)) "$(leer_punto quiz)"
     guardar_max quiz "$puntos"
+  else
+    pantalla_final Resultado "$puntos" $((PREGUNTAS_POR_PARTIDA * 10))
   fi
   anotar_racha
 
-  if (( ${#cola[@]} )); then aviso "Ahora, tus fallos otra vez hasta que los aciertes (sin puntos)."; fi
+  if (( ${#cola[@]} )); then echo; aviso "Ahora, tus fallos otra vez hasta que los aciertes (sin puntos)."; fi
   while (( ${#cola[@]} )); do
     i=${cola[0]}
     cola=("${cola[@]:1}")
-    preguntar "$i" "Repaso:" || { aviso "Los fallos que quedan volverán en el próximo quiz."; return 0; }
+    printf '\n%sRepaso de fallos · quedan %d%s\n' "$MAGENTA" $((${#cola[@]} + 1)) "$FIN"
+    preguntar "$i" || { aviso "Los fallos que quedan volverán en el próximo quiz."; return 0; }
     if (( ACIERTO )); then anotar_respuesta "$i" 1; else cola+=("$i"); fi
   done
+  cerrar_partida
 }
