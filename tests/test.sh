@@ -45,11 +45,17 @@ MAL=(''
   'bash programa.sh > salida.txt 2>&1; echo 0 > codigo.txt; : > errores.txt'
   'for f in fotos/*; do mv "$f" "${f// /_}"; done'
   'rm fotos/IMG_002.jpg'
-  "printf '%s\n' '#!/bin/bash' '[ -f \"\$1\" ] || exit 1' 'mv \"\$1\" \"\$1.1\"; : > \"\$1\"' > rotar.sh; chmod +x rotar.sh")
+  "printf '%s\n' '#!/bin/bash' '[ -f \"\$1\" ] || exit 1' 'mv \"\$1\" \"\$1.1\"; : > \"\$1\"' > rotar.sh; chmod +x rotar.sh"
+  "ls disco > grandes.txt"
+  "find almacen -name '*.dat' > nombres.txt"
+  "mkdir archivo; cp logs/* archivo/"
+  "grep -B2 caido servidores.txt | awk '/nombre/ {print \$2}' > caidos.txt"
+  "printf '%s\\n' '#!/bin/bash' 'echo \"\$1\"' > repetir.sh; chmod +x repetir.sh"
+  "printf '%s\\n' '#!/bin/bash' 'export TRABAJO=\$(mktemp -d)' '\"\$@\"' 'rm -rf \"\$TRABAJO\"' > con_temporal.sh; chmod +x con_temporal.sh")
 # La solución pública usa pkill, que alcanzaría a otra partida abierta.
 SOLUCIONES[8]='kill -9 $(sed 1d "$GB_ESTADO/procesos"); sleep 0.3'
 prueba "todas las misiones tienen textos" 0 test \
-  "${#NOMBRES[@]} ${#TEXTOS[@]} ${#PISTAS_A[@]} ${#PISTAS_B[@]} ${#SOLUCIONES[@]} ${#LECCIONES[@]}" = '17 17 17 17 17 17'
+  "${#NOMBRES[@]} ${#TEXTOS[@]} ${#PISTAS_A[@]} ${#PISTAS_B[@]} ${#SOLUCIONES[@]} ${#LECCIONES[@]}" = '23 23 23 23 23 23'
 export GB_JUEGO=misiones GB_MISION
 for ((GB_MISION = 1; GB_MISION <= TOTAL_MISIONES; GB_MISION++)); do
   crear_partida

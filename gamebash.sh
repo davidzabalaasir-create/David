@@ -38,7 +38,7 @@ Sin juego, abre el menú.
 FIN_AYUDA
 }
 
-RANGOS=('0 Aprendiz' '300 Explorador' '800 Operador' '1500 Administrador' '2200 Gurú' '3000 Leyenda')
+RANGOS=('0 Aprendiz' '300 Explorador' '800 Operador' '1500 Administrador' '2200 Gurú' '3500 Leyenda')
 
 puntos_misiones() {
   local n total=0

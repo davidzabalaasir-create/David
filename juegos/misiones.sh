@@ -2,7 +2,7 @@
 # Misiones. Cada una tiene preparar_N (crea los datos), comprobar_N (valida el
 # resultado, no el comando), texto, dos pistas, solución y lección.
 
-TOTAL_MISIONES=16
+TOTAL_MISIONES=22
 NOMBRES=(''
   'Errores en el log (grep y regex)'
   'Caja registradora (awk)'
@@ -19,7 +19,13 @@ NOMBRES=(''
   'Cada cosa en su sitio (redirecciones)'
   'Renombrado masivo (bucles y expansiones)'
   'Doble o nada (duplicados por contenido)'
-  'Rotación de logs (script avanzado)')
+  'Rotación de logs (script avanzado)'
+  'El disco se llena (du)'
+  'Un archivo, muchos nombres (inodos)'
+  'Archivo histórico (find por fecha)'
+  'Fichas de varias líneas (registros en awk)'
+  'Opciones como un profesional (getopts)'
+  'No dejes rastro (mktemp y trap)')
 
 TEXTOS=(''
 'acceso.log tiene peticiones web. Guarda en ips.txt las IP que recibieron un
@@ -73,7 +79,29 @@ Cuidado: tener el mismo tamaño no significa ser iguales.'
   - pase log.2 a log.3, log.1 a log.2 y log a log.1 (los que existan)
   - deje log creado y vacío; nunca debe haber más de 3 copias antiguas
   - si el log no existe, termine con código 1
-Puedes probarlo con app.log. La ruta puede tener espacios.')
+Puedes probarlo con app.log. La ruta puede tener espacios.'
+'En disco/ hay varias carpetas. Guarda en grandes.txt los nombres de las 3 que
+más ocupan, de mayor a menor, uno por línea (solo el nombre, sin ruta ni tamaño).
+Cuidado: tener más archivos no es ocupar más, y puede haber archivos ocultos.'
+'almacen/original.dat tiene varios enlaces duros repartidos por almacen/. Guarda
+en nombres.txt las rutas (almacen/...) de TODOS los nombres de ese mismo archivo,
+incluido original.dat, una por línea. Las copias y los enlaces simbólicos no cuentan.'
+'Mueve a la carpeta archivo/ (créala) los archivos de logs/ modificados hace más
+de 30 días. Los recientes deben quedarse en logs/. Hay nombres con espacios.'
+'servidores.txt tiene fichas de varias líneas separadas por una línea en blanco.
+Guarda en caidos.txt el nombre de los servidores cuyo estado es "caido", uno por
+línea. El orden de los campos cambia, pero "nombre:" es siempre el primero.'
+'Escribe un script ejecutable repetir.sh que se use así:
+    ./repetir.sh [-n VECES] [-m] TEXTO
+  - imprime TEXTO en una línea, VECES veces (por defecto, 1)
+  - con -m lo imprime en MAYÚSCULAS
+  - con una opción desconocida, termina con código 2
+Deben funcionar también las opciones juntas: -mn 3'
+'Escribe un script ejecutable con_temporal.sh que ejecute el comando que reciba:
+    ./con_temporal.sh COMANDO [ARGUMENTOS...]
+  - antes crea una carpeta temporal y exporta su ruta en la variable TRABAJO
+  - al terminar borra esa carpeta, aunque el comando falle
+  - termina con el mismo código de salida que el comando')
 
 PISTAS_A=(''
   'El código de estado va justo después de las comillas de cierre: " 5xx'
@@ -91,7 +119,13 @@ PISTAS_A=(''
   '> redirige la salida estándar (1) y 2> la de error. $? guarda el código.'
   "En un bucle for, \${f%.JPEG} quita el final y \${f// /_} sustituye los espacios."
   'Dos archivos iguales tienen la misma huella: sha256sum y ordena.'
-  'Mueve de atrás hacia delante: primero .2 a .3, luego .1 a .2...')
+  'Mueve de atrás hacia delante: primero .2 a .3, luego .1 a .2...'
+  'du -s da el total de cada carpeta, y cuenta también los archivos ocultos.'
+  'Los enlaces duros comparten número de inodo (ls -i). find sabe buscar por él.'
+  'find -mtime +N busca lo modificado hace más de N días.'
+  'Si en awk RS es una cadena vacía, cada registro es un párrafo entero.'
+  'getopts "n:m" op: los dos puntos indican que -n lleva valor, que llega en $OPTARG.'
+  'trap ORDEN EXIT ejecuta ORDEN siempre que el script termina.')
 
 PISTAS_B=(''
   "grep -E '\" 5[0-9]{2} ' acceso.log | cut -d' ' -f1 | sort -u"
@@ -109,7 +143,13 @@ PISTAS_B=(''
   'bash programa.sh > salida.txt 2> errores.txt; y justo después, echo $?'
   "for f in fotos/*; do n=\${f// /_}; ... mv \"\$f\" \"\$n\"; done   (evita mover un archivo sobre sí mismo)"
   "awk 'visto[\$1]++' sobre la salida de sha256sum deja solo las copias sobrantes"
-  "for i in 2 1; do [ -e \"\$1.\$i\" ] && mv \"\$1.\$i\" \"\$1.\$((i + 1))\"; done")
+  "for i in 2 1; do [ -e \"\$1.\$i\" ] && mv \"\$1.\$i\" \"\$1.\$((i + 1))\"; done"
+  "du -s disco/* | sort -rn | head -3   (y quédate solo con el nombre)"
+  "find almacen -samefile almacen/original.dat"
+  "find logs -type f -mtime +30 -exec mv {} archivo/ \\;"
+  "awk 'BEGIN {RS = \"\"} /estado: caido/ {print ...}' servidores.txt   (el nombre es el 2.º campo)"
+  "while getopts n:m op; do case \$op in n) ... ;; m) ... ;; *) exit 2 ;; esac; done; shift \$((OPTIND - 1))"
+  "TRABAJO=\$(mktemp -d); export TRABAJO; trap 'rm -rf \"\$TRABAJO\"' EXIT; y al final \"\$@\"")
 
 # Una solución por misión: se muestra al completarla y la usan las pruebas.
 SOLUCIONES=(''
@@ -150,7 +190,36 @@ done
 mv \"\$1\" \"\$1.1\"
 : > \"\$1\"
 FIN
-chmod +x rotar.sh")
+chmod +x rotar.sh"
+  "du -s disco/* | sort -rn | head -3 | cut -d/ -f2 > grandes.txt"
+  "find almacen -samefile almacen/original.dat > nombres.txt"
+  "mkdir -p archivo
+find logs -type f -mtime +30 -exec mv {} archivo/ \\;"
+  "awk 'BEGIN {RS = \"\"} /estado: caido/ {print \$2}' servidores.txt > caidos.txt"
+  "cat > repetir.sh << 'FIN'
+#!/bin/bash
+n=1 m=0
+while getopts n:m op; do
+  case \$op in
+    n) n=\$OPTARG ;;
+    m) m=1 ;;
+    *) exit 2 ;;
+  esac
+done
+shift \$((OPTIND - 1))
+texto=\$1
+if ((m)); then texto=\${texto^^}; fi
+for ((i = 0; i < n; i++)); do echo \"\$texto\"; done
+FIN
+chmod +x repetir.sh"
+  "cat > con_temporal.sh << 'FIN'
+#!/bin/bash
+TRABAJO=\$(mktemp -d) || exit 1
+export TRABAJO
+trap 'rm -rf \"\$TRABAJO\"' EXIT
+\"\$@\"
+FIN
+chmod +x con_temporal.sh")
 
 LECCIONES=(''
   'Ancla la regex a algo que rodee al dato (aquí, las comillas): evita falsos positivos.'
@@ -168,7 +237,13 @@ LECCIONES=(''
   '$? cambia con cada comando: guárdalo justo después del que te interesa.'
   '${var//a/b} sustituye y ${var%fin} recorta sin lanzar otros procesos. Prueba antes con echo.'
   'Compara por contenido, no por nombre ni tamaño. Lista lo que vas a borrar antes de borrarlo.'
-  'Al desplazar archivos, empieza por el final o pisarás los que aún no has movido.')
+  'Al desplazar archivos, empieza por el final o pisarás los que aún no has movido.'
+  'du mide lo que ocupa cada carpeta; df, el espacio libre del disco. Ante un disco lleno, usa los dos.'
+  'Un nombre es solo una entrada que apunta a un inodo: los datos se borran al quitar el último nombre.'
+  'Prueba find con -print antes de usar -exec o -delete: así ves a qué vas a afectar.'
+  'awk no trabaja solo con líneas: RS define qué es un registro, y FS qué es un campo.'
+  'getopts valida, separa y agrupa opciones por ti. Después, shift deja solo los argumentos.'
+  'Con mktemp y trap EXIT, tu script limpia siempre, y "$@" pasa los argumentos intactos.')
 
 # --- Preparación (en la carpeta de la partida) ---
 
@@ -324,6 +399,66 @@ preparar_15() {
 }
 preparar_16() { printf '%s\n' 'linea 1' 'linea 2' > app.log; }
 
+preparar_17() {
+  local i nombres kib
+  barajar correo fotos videos copias web datos juegos musica
+  nombres=("${BARAJADO[@]}")
+  kib=(900 600 400 60 40 30 20 10)
+  for i in "${!nombres[@]}"; do
+    mkdir -p "disco/${nombres[i]}"
+    head -c $((kib[i] * 1024)) /dev/urandom > "disco/${nombres[i]}/contenido.bin"
+  done
+  # La 2.ª guarda casi todo en un oculto; la 4.ª tiene muchos archivos pequeños.
+  mv "disco/${nombres[1]}/contenido.bin" "disco/${nombres[1]}/.cache.bin"
+  echo 'poca cosa' > "disco/${nombres[1]}/leeme.txt"
+  for i in {1..30}; do echo "$i" > "disco/${nombres[3]}/nota_$i.txt"; done
+  printf '%s\n' "${nombres[@]:0:3}" > "$GB_ESTADO/esperado"
+}
+preparar_18() {
+  local d
+  mkdir -p almacen/a almacen/b/c 'almacen/mis cosas'
+  echo "datos $RANDOM" > almacen/original.dat
+  ln almacen/original.dat almacen/a/enero.dat
+  ln almacen/original.dat almacen/b/c/.oculto
+  ln almacen/original.dat 'almacen/mis cosas/copia final.dat'
+  for d in almacen/a almacen/b 'almacen/mis cosas'; do cp almacen/original.dat "$d/duplicado.dat"; done
+  ln -s ../original.dat almacen/a/enlace.dat
+  printf '%s\n' almacen/original.dat almacen/a/enero.dat almacen/b/c/.oculto \
+    'almacen/mis cosas/copia final.dat' | sort > "$GB_ESTADO/esperado"
+}
+preparar_19() {
+  local dias
+  mkdir logs
+  for dias in 1 8 20 27 33 45 90 400; do
+    echo "log de hace $dias dias" > "logs/app $dias.log"
+    touch -d "$dias days ago" "logs/app $dias.log"
+  done
+}
+preparar_20() {
+  local i estado caidos
+  barajar {1..15}
+  caidos=" ${BARAJADO[*]:0:4} "
+  for i in {1..15}; do
+    if [[ $caidos == *" $i "* ]]; then
+      estado=caido
+      echo "srv$i" >> "$GB_ESTADO/caidos"
+    else
+      estado=activo
+    fi
+    echo "nombre: srv$i"
+    # La nota menciona "caido" aunque el servidor esté activo.
+    if ((i % 2)); then
+      printf 'nota: ayer estuvo caido\nestado: %s\nip: 10.0.0.%d\n\n' "$estado" "$i"
+    else
+      printf 'ip: 10.0.0.%d\nestado: %s\n\n' "$i" "$estado"
+    fi
+  done > servidores.txt
+  sort "$GB_ESTADO/caidos" > "$GB_ESTADO/esperado"
+  rm "$GB_ESTADO/caidos"
+}
+preparar_21() { :; }
+preparar_22() { :; }
+
 # --- Comprobación: explica el primer fallo y devuelve 1 ---
 
 fallo() { mal "$1"; return 1; }
@@ -459,6 +594,63 @@ comprobar_16() {
   done
   [[ $(cat "$log.2" "$log.3" 2> /dev/null) == $'vuelta 4\nvuelta 3' ]] || { fallo "log.2 y log.3 no tienen las copias anteriores en orden."; return 1; }
   [[ $(find "$d" -type f | wc -l) -eq 4 ]] || fallo "Tras varias rotaciones debe haber solo log, log.1, log.2 y log.3."
+}
+
+comprobar_17() {
+  existe grandes.txt || return 1
+  [[ $(normal grandes.txt) == "$(< "$GB_ESTADO/esperado")" ]] || fallo "grandes.txt no es correcto (revisa orden y formato)."
+}
+comprobar_18() {
+  existe nombres.txt || return 1
+  [[ $(normal nombres.txt | sort) == "$(< "$GB_ESTADO/esperado")" ]] || fallo "nombres.txt no es correcto: sobran o faltan nombres."
+}
+comprobar_19() {
+  local d carpeta
+  for d in 1 8 20 27 33 45 90 400; do
+    [[ -f "logs/app $d.log" || -f "archivo/app $d.log" ]] || { fallo 'Falta algún log. Usa "reiniciar".'; return 1; }
+  done
+  for d in 1 8 20 27 33 45 90 400; do
+    if ((d > 30)); then carpeta=archivo; else carpeta=logs; fi
+    [[ -f "$carpeta/app $d.log" ]] || { fallo "\"app $d.log\" debería estar en $carpeta/."; return 1; }
+  done
+  [[ $(find logs archivo -type f | wc -l) -eq 8 ]] || fallo "Hay archivos repetidos: hay que mover, no copiar."
+}
+comprobar_20() {
+  existe caidos.txt || return 1
+  [[ $(normal caidos.txt | sort) == "$(< "$GB_ESTADO/esperado")" ]] || fallo "caidos.txt no es correcto."
+}
+# probar_repetir ESPERADO ARGUMENTOS...
+probar_repetir() {
+  local quiero=$1 salida
+  shift
+  salida=$(timeout 5 ./repetir.sh "$@" 2> /dev/null < /dev/null)
+  [[ $salida == "$quiero" ]] || fallo "./repetir.sh $* no imprime lo esperado."
+}
+comprobar_21() {
+  local codigo
+  existe repetir.sh || return 1
+  [[ -x repetir.sh ]] || { fallo "repetir.sh no es ejecutable."; return 1; }
+  probar_repetir 'uno  dos' 'uno  dos' || return 1
+  probar_repetir $'hola\nhola\nhola' -n 3 hola || return 1
+  probar_repetir 'HOLA MUNDO' -m 'hola mundo' || return 1
+  probar_repetir $'AB\nAB' -mn 2 ab || return 1
+  timeout 5 ./repetir.sh -z hola > /dev/null 2>&1 < /dev/null
+  codigo=$?
+  ((codigo == 2)) || fallo "Con una opción desconocida devuelve $codigo en vez de 2."
+}
+comprobar_22() {
+  local salida codigo
+  existe con_temporal.sh || return 1
+  [[ -x con_temporal.sh ]] || { fallo "con_temporal.sh no es ejecutable."; return 1; }
+  salida=$(unset TRABAJO; timeout 5 ./con_temporal.sh printf '%s|' 'a b' c 2> /dev/null < /dev/null)
+  [[ $salida == 'a b|c|' ]] || { fallo "Los argumentos no llegan intactos al comando (¿espacios?)."; return 1; }
+  # shellcheck disable=SC2016
+  salida=$(unset TRABAJO; timeout 5 ./con_temporal.sh bash -c \
+    '[ -d "$TRABAJO" ] && : > "$TRABAJO/x y" && cd "$TRABAJO" && pwd; exit 7' 2> /dev/null < /dev/null)
+  codigo=$?
+  [[ -n $salida ]] || { fallo "El comando no recibe en TRABAJO una carpeta que exista."; return 1; }
+  [[ ! -e $salida ]] || { fallo "La carpeta temporal sigue ahí al terminar."; return 1; }
+  ((codigo == 7)) || fallo "El comando salió con 7, pero tu script devuelve $codigo."
 }
 
 # --- Órdenes de la partida ---
