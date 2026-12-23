@@ -3,6 +3,8 @@
 
 # shellcheck source=lib/ui.sh
 source "$GB_RAIZ/lib/ui.sh"
+# shellcheck source=lib/menu.sh
+source "$GB_RAIZ/lib/menu.sh"
 # shellcheck source=lib/comandos.sh
 source "$GB_RAIZ/lib/comandos.sh"
 
@@ -157,6 +159,17 @@ dar_pista() {
 
 puntos_con_pistas() { echo $((100 - 20 * $(leer_estado pistas))); }
 
+# Último paso de una partida: logros nuevos y qué hacer después.
+cerrar_partida() {
+  if [[ -n ${GB_EXAMEN:-}${SIN_RECORD:-} ]] || ! declare -F recomendar > /dev/null; then return 0; fi
+  anunciar_logros
+  # Dentro de una lista de niveles, el siguiente ya aparece marcado.
+  if ((!${PAUSAR:-1})); then return 0; fi
+  clasificar_preguntas
+  recomendar
+  printf '\n%sSiguiente %s %s%s\n' "$NEGRITA$VERDE" "$SIGUE" "${SIGUIENTE[2]}" "$FIN"
+}
+
 # mostrar_apunte NOMBRE SOLUCIÓN LECCIÓN
 mostrar_apunte() {
   printf '%s%s%s\n' "$NEGRITA$CIAN" "$1" "$FIN"
@@ -185,7 +198,8 @@ toca_repasar() { # CLAVE.N
 # Al completar un nivel: guarda los puntos y programa cuándo volver a verlo.
 completar_nivel() { # CLAVE.N PUNTOS
   # Repetirlo antes de tiempo no alarga la espera.
-  if (( $(leer_punto "$1") == 0 )) || toca_repasar "$1"; then
+  ANTERIOR=$(leer_punto "$1") # para saber si es un récord
+  if ((ANTERIOR == 0)) || toca_repasar "$1"; then
     programar_repaso "$1" $(($2 == 100)) 1
   fi
   guardar_max "$1" "$2"
@@ -209,6 +223,7 @@ nivel_pendiente() { # CLAVE TOTAL
 }
 
 AVISO_REAL='Los comandos se ejecutan de verdad, con tus permisos. No salgas de la carpeta del juego.'
+avisar_real() { printf '%s' "$GRIS"; parrafo 2 "$AVISO_REAL"; printf '%s\n' "$FIN"; }
 
 # contar_hechos CLAVE TOTAL: deja en HECHOS los niveles completados y en PUNTOS su suma.
 contar_hechos() {
@@ -222,7 +237,7 @@ contar_hechos() {
 
 # Menú de niveles: TÍTULO CLAVE TOTAL ARRAY_DE_NOMBRES FUNCIÓN [NIVEL]
 elegir_nivel() {
-  local n p op siguiente total=$3 nombre fn=$5 marca
+  local n p siguiente total=$3 nombre fn=$5 marca
   if [[ -n ${6:-} ]]; then
     if [[ ! $6 =~ ^[1-9][0-9]?$ ]] || (($6 > total)); then
       mal "Elige un número del 1 al $total."
@@ -235,33 +250,30 @@ elegir_nivel() {
   PAUSAR=0 # cada nivel ya hace su pausa
   while true; do
     limpiar
-    titulo "$1"
     siguiente=$(nivel_pendiente "$2" "$total")
     contar_hechos "$2" "$total"
-    printf '  %s %d/%d\n\n' "$(barra "$HECHOS" "$total" 30)" "$HECHOS" "$total"
+    titulo "$1" "$HECHOS/$total"
+    printf '  %s\n' "$(barra "$HECHOS" "$total" 30)"
+    avisar_real
+    nuevo_menu
     for ((n = 1; n <= total; n++)); do
       nombre="$4[n]"
       punto "$2.$n"
       p=$REPLY
+      marca=''
       if ((p > 0)); then
-        marca=''
-        if [[ $2 != inicio ]] && toca_repasar "$2.$n"; then marca="  $AMARILLO↻ toca repasar"; fi
-        printf '  %s%s%s %2d  %s%s%s\n' "$AMARILLO" "$(estrellas "$p")" "$FIN" "$n" "${!nombre}" "$marca" "$FIN"
+        if [[ $2 != inicio ]] && toca_repasar "$2.$n"; then marca="  $AMARILLO$TOCA toca repasar$FIN"; fi
+        agregar "$n" "$AMARILLO$(estrellas "$p")$FIN ${!nombre}$marca"
       elif [[ $n == "$siguiente" ]]; then
-        printf '  %s →  %2d  %s%s\n' "$NEGRITA$VERDE" "$n" "${!nombre}" "$FIN"
+        agregar "$n" "$VERDE  $SIGUE ${!nombre}$FIN"
       else
-        printf '  %s ·  %s%2d  %s\n' "$GRIS" "$FIN" "$n" "${!nombre}"
+        agregar "$n" "$GRIS  $HUECO$FIN ${!nombre}"
       fi
     done
-    printf '\n       0  Volver\n\n%s%s%s\n\n' "$GRIS" "$AVISO_REAL" "$FIN"
-    read -r -p "Elige${siguiente:+ [Enter = $siguiente]}: " op || { echo; return 0; }
-    op=${op:-${siguiente:-0}}
-    if [[ $op == 0 ]]; then return 0; fi
-    if [[ $op =~ ^[1-9][0-9]?$ ]] && ((op <= total)); then
-      "$fn" "$op"
-    else
-      mal "Opción no válida."
-    fi
+    agregar 0 'Volver'
+    elegir "${siguiente:-0}" 9 || return 0
+    if [[ $ELEGIDA == 0 ]]; then return 0; fi
+    if [[ -n $ELEGIDA ]]; then "$fn" "$ELEGIDA"; fi
     pausa
   done
 }

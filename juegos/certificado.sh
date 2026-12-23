@@ -14,11 +14,11 @@ fecha_larga() {
 }
 
 hacer_certificado() { # [NOMBRE]
-  local nombre=${1:-} archivo=$PWD/certificado-bashgames.html nota niveles=0 total=0 r i logros=0 estrella marca='<!-- certificado de BashGames -->'
+  local nombre=${1:-} archivo=$PWD/certificado-bashgames.html nota niveles=0 total=0 r logros estrella marca='<!-- certificado de BashGames -->'
   nota=$(leer_punto examen)
   if ((nota < 50)); then
     mal "Para conseguirlo tienes que aprobar el examen (50 o más). Tu mejor nota: $nota."
-    echo "Prepárate y preséntate con: ./bashgames.sh examen"
+    echo "Prepárate y preséntate con: $GB_ORDEN examen"
     return 1
   fi
   # Solo se sobrescribe un certificado anterior, nunca otro archivo.
@@ -29,14 +29,15 @@ hacer_certificado() { # [NOMBRE]
   if [[ ! -w $PWD ]]; then mal "No puedo escribir en $PWD. Ejecútame desde otra carpeta."; return 1; fi
   if [[ -z $nombre ]]; then read -r -p '¿A nombre de quién? ' nombre || { echo; return 1; }; fi
   if [[ -z ${nombre//[[:space:]]/} ]]; then mal "Hace falta un nombre."; return 1; fi
-  for r in "inicio $TOTAL_INICIO" "mision $TOTAL_MISIONES" "permisos $TOTAL_PERMISOS" "sistemas $TOTAL_SISTEMAS" "seguridad $TOTAL_SEGURIDAD" "git $TOTAL_GIT" "docker $TOTAL_DOCKER" "taller $TOTAL_TALLER"; do
+  for r in "${NIVELES[@]}"; do
     contar_hechos "${r% *}" "${r#* }"
     niveles=$((niveles + HECHOS)) total=$((total + ${r#* }))
   done
   guardar certificado 1
   calcular_rango
   calcular_logros
-  for i in "${CUMPLIDOS[@]}"; do logros=$((logros + i)); done
+  contar_logros
+  logros=$REPLY
   estrella=$(estrellas $((nota >= 90 ? 100 : nota >= 70 ? 80 : 50)))
   if ! cat > "$archivo" <<FIN_HTML
 <!DOCTYPE html>
@@ -59,7 +60,7 @@ $marca
   footer { font-size: 13px; color: #9aa3c4 }
 </style>
 <main>
-  <p class="orden">\$ ./bashgames.sh certificado</p>
+  <p class="orden">\$ $GB_ORDEN certificado</p>
   <h1>Este certificado reconoce a</h1>
   <p class="nombre">$(escapar_html "$nombre")</p>
   <p>por aprobar el examen de BashGames, resolviendo problemas de Linux en una terminal de verdad.</p>

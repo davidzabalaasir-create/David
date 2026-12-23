@@ -222,18 +222,19 @@ al_fallar() {
 }
 
 accion_mision() {
-  local c i
+  local c i notas
   c=$(leer_estado capitulo)
   al_mostrar
-  titulo "Capítulo $c de $TOTAL_CAPITULOS · ${CAPITULOS[c]}"
+  titulo "Capítulo $c de $TOTAL_CAPITULOS · ${CAPITULOS[c]}" "$(printf '%04d' "$(leer_estado puntos)")"
   printf '%s\n\n' "${HISTORIA[c]}"
   if (( c > 1 )); then
-    printf 'Notas del caso:'
-    for ((i = 1; i < c; i++)); do printf ' [%d] %s' "$i" "$(leer_estado "clave.$i")"; done
-    printf '\n\n'
+    notas='Notas del caso:'
+    for ((i = 1; i < c; i++)); do notas+=" [$i] $(leer_estado "clave.$i")"; done
+    parrafo 0 "$notas"
+    echo
   fi
   accion_comandos
-  aviso "Órdenes: mision · comandos · pista · resolver <clave> · abandonar"
+  ordenes 'resolver <clave>' 'pista -20' comandos mision abandonar
 }
 
 accion_comandos() { explicar_comandos "${COMANDOS_CAP[$(leer_estado capitulo)]}"; }
@@ -301,9 +302,10 @@ jugar_aventura() {
   terminar_partida
   (( p > 0 )) || { aviso "La investigación queda abierta. Tu avance se guarda al resolver cada capítulo."; return 1; }
   guardar "$AVENTURA.capitulo" 0
-  titulo "Caso cerrado: $p/$((TOTAL_CAPITULOS * 100))"
-  echo "$DESPEDIDA"
-  if (( p > $(leer_punto "$AVENTURA") )); then bien "¡Nuevo récord!"; fi
+  pantalla_final "Caso cerrado" "$p" $((TOTAL_CAPITULOS * 100)) "$(leer_punto "$AVENTURA")"
+  echo
+  parrafo 0 "$DESPEDIDA"
   guardar_max "$AVENTURA" "$p"
   anotar_racha
+  cerrar_partida
 }

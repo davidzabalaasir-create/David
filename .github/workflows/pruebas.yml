@@ -1,0 +1,54 @@
+name: Pruebas
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: bash tests/test.sh
+      - run: bash tests/instalar.sh
+      - run: bash tests/ui.sh
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker pull alpine
+      - run: bash tests/docker.sh
+      - run: bash tests/contenedor.sh
+
+  estilo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - run: shellcheck -x -S warning bashgames.sh instalar.sh jugar-en-docker.sh lib/*.sh lib/*.bash juegos/*.sh paquetes/*/*.sh tests/*.sh
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: brew install bash coreutils findutils gawk gnu-sed gnu-tar grep
+      - name: Usa las herramientas GNU
+        run: |
+          for p in coreutils findutils gawk gnu-sed gnu-tar grep; do
+            echo "$(brew --prefix "$p")/libexec/gnubin" >> "$GITHUB_PATH"
+          done
+          echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
+      - run: bash tests/test.sh
+      # Aunque falle una, interesa el resultado de las demás.
+      - run: bash tests/instalar.sh
+        if: ${{ !cancelled() }}
+      - run: bash tests/ui.sh
+        if: ${{ !cancelled() }}

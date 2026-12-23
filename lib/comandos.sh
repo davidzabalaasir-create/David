@@ -18,6 +18,8 @@ declare -A GLOSARIO=(
   [du]='calcula lo que ocupa cada carpeta. -s: solo el total · -h: legible'
   [df]='muestra el espacio libre de los discos. -h: legible'
   [tar]='empaqueta carpetas. -c: crear · -x: extraer · -z: con gzip · -f: archivo'
+  [zgrep]='como grep, pero también lee archivos comprimidos .gz. -h: sin el nombre del archivo'
+  [nano]='editor sencillo. Ctrl+O y Enter: guardar · Ctrl+X: salir'
   [gzip]='comprime un archivo. -d: descomprime · -t: comprueba si es válido'
   [rsync]='copia solo lo que ha cambiado, también entre equipos'
   [mktemp]='crea un archivo temporal con nombre único. -d: una carpeta'
@@ -161,8 +163,16 @@ extraer_comandos() {
 }
 
 linea_comando() { # COMANDO EXPLICACIÓN
-  local ancho=$((15 - ${#1}))
-  printf '  %s%s%s%*s%s\n' "$CIAN" "$1" "$FIN" "$((ancho > 1 ? ancho : 1))" '' "$2"
+  local ancho=$((${ANCHO_COMANDO:-15} - ${#1}))
+  ancho=$((ancho > 1 ? ancho : 1))
+  printf '  %s%s%s%*s' "$CIAN" "$1" "$FIN" "$ancho" ''
+  parrafo $((${ANCHO_COMANDO:-15} + 2)) "$2" $((2 + ${#1} + ancho))
+}
+# medir_comandos COMANDO...: ajusta la columna al más largo, sin pasarse.
+medir_comandos() {
+  local c
+  ANCHO_COMANDO=15
+  for c in "$@"; do if ((${#c} + 2 > ANCHO_COMANDO && ${#c} <= 26)); then ANCHO_COMANDO=$((${#c} + 2)); fi; done
 }
 
 # explicar_comandos TEXTO: la lista que acompaña a cada nivel.
@@ -172,7 +182,8 @@ explicar_comandos() {
   if [[ -n ${GB_EXAMEN:-} ]]; then return 0; fi
   extraer_comandos "$1"
   if ((${#COMANDOS_VISTOS[@]} == 0)); then return 0; fi
-  printf '%sComandos que te servirán:%s\n' "$NEGRITA" "$FIN"
+  medir_comandos "${COMANDOS_VISTOS[@]}"
+  insignia 'Comandos que te servirán'
   for c in "${COMANDOS_VISTOS[@]}"; do linea_comando "$c" "${GLOSARIO[$c]}"; done
   echo
 }

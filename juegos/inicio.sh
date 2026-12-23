@@ -139,10 +139,11 @@ comprobar_inicio() {
 }
 
 accion_mision() {
-  titulo "Paso $GB_MISION: ${I_NOMBRES[GB_MISION]}"
+  titulo "Paso $GB_MISION: ${I_NOMBRES[GB_MISION]}" "vale $(puntos_con_pistas)"
   printf '%s\n\n' "${I_TEXTOS[GB_MISION]}"
   accion_comandos
-  aviso 'Cuando lo tengas, escribe "comprobar". Otras órdenes: mision · comandos · pista · reiniciar · abandonar'
+  aviso 'Cuando lo tengas, escribe comprobar. Son órdenes, no botones:'
+  ordenes comprobar 'pista -20' comandos mision reiniciar abandonar
 }
 accion_comandos() { explicar_comandos "${I_SOLUCIONES[GB_MISION]}"; }
 accion_pista() { dar_pista "${I_PISTAS_A[GB_MISION]}" "Una solución: ${I_SOLUCIONES[GB_MISION]}"; }
@@ -167,11 +168,11 @@ jugar_paso() {
   p=$(leer_estado resultado)
   terminar_partida
   ((p > 0)) || { aviso "Paso sin completar."; return 1; }
+  ANTERIOR=$(leer_punto "inicio.$1")
   guardar_max "inicio.$1" "$p"
   anotar_racha
-  bien "¡Muy bien! Paso $1 completado. +$p puntos  $(estrellas "$p")"
-  echo
-  mostrar_apunte "${I_NOMBRES[$1]}" "${I_SOLUCIONES[$1]}" "${I_LECCIONES[$1]}"
+  pantalla_nivel "¡Paso $1 completado!" "$p" "$ANTERIOR" "${I_NOMBRES[$1]}" "${I_SOLUCIONES[$1]}" "${I_LECCIONES[$1]}"
+  cerrar_partida
 }
 
 jugar_inicio() {

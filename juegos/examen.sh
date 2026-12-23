@@ -6,8 +6,8 @@ MINUTOS_EXAMEN=30
 tiempo_agotado() { (($(date +%s) >= GB_LIMITE)); }
 
 jugar_examen() {
-  local i n=0 nota=0 total op repasar=() indices=()
-  titulo "Examen"
+  local i n=0 nota=0 total op repasar=() indices=() historial='' mensaje
+  titulo "Examen" "$MINUTOS_EXAMEN minutos"
   echo "10 preguntas, 4 retos, 2 misiones y 1 script roto, en $MINUTOS_EXAMEN minutos y sin pistas."
   echo "Se aprueba con 50 de 100. Si sales de las preguntas o los retos, el examen no cuenta."
   read -r -p 'Pulsa Enter para empezar (q para volver)... ' op || { echo; return 1; }
@@ -23,7 +23,9 @@ jugar_examen() {
   for i in "${indices[@]}"; do
     if tiempo_agotado; then break; fi
     n=$((n + 1))
-    preguntar "$i" "Pregunta $n/10." || { aviso "Examen abandonado."; return 1; }
+    marcador "Pregunta $n/10" "$nota" "$historial" 10
+    preguntar "$i" || { aviso "Examen abandonado."; return 1; }
+    historial+="$ACIERTO"
     if ((ACIERTO)); then
       nota=$((nota + 3))
     else
@@ -61,14 +63,16 @@ jugar_examen() {
     repasar+=("Taller $i: ${T_NOMBRES[i]}")
   fi
 
-  titulo "Nota: $nota/100"
+  mensaje="$NEGRITA$VERDE¡Aprobado!$FIN"
+  if ((nota < 50)); then mensaje="Todavía no. Repasa y vuelve a intentarlo."; fi
+  pantalla_final Nota "$nota" 100 "$(leer_punto examen)" "$mensaje"
   if tiempo_agotado; then aviso "Se acabó el tiempo: lo que faltaba cuenta como fallado."; fi
-  if ((nota >= 50)); then bien "¡Aprobado!"; else mal "Todavía no. Repasa y vuelve a intentarlo."; fi
-  if ((nota > $(leer_punto examen))); then bien "¡Tu mejor nota!"; fi
   guardar_max examen "$nota"
   anotar_racha
   if ((${#repasar[@]})); then
-    printf '\nPara repasar:\n'
+    seccion 'Para repasar'
     printf '  - %s\n' "${repasar[@]}"
   fi
+  GB_EXAMEN=''
+  cerrar_partida
 }

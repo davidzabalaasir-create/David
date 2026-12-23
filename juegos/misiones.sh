@@ -236,7 +236,7 @@ chmod +x rotar.sh"
 find logs -type f -mtime +30 -exec mv {} archivo/ \\;"
   "awk 'BEGIN {RS = \"\"} /estado: caido/ {print \$2}' servidores.txt > caidos.txt"
   "cat > repetir.sh << 'FIN'
-#!/bin/bash
+#!/usr/bin/env bash
 n=1 m=0
 while getopts n:m op; do
   case \$op in
@@ -667,7 +667,8 @@ comprobar_10() {
 
 comprobar_11() {
   existe corruptos.txt || return 1
-  [[ $(normal corruptos.txt | sort) == "$(< "$GB_ESTADO/esperado")" ]] || fallo "corruptos.txt no es correcto."
+  # El sha256sum de Ubuntu 26.04 (uutils) pone comillas a los nombres con espacios.
+  [[ $(normal corruptos.txt | sed "s/^'\(.*\)'\$/\1/" | sort) == "$(< "$GB_ESTADO/esperado")" ]] || fallo "corruptos.txt no es correcto."
 }
 comprobar_12() {
   existe nomina.txt || return 1
@@ -787,10 +788,10 @@ comprobar_28() { igual sospechosas.txt; }
 # --- Órdenes de la partida ---
 
 accion_mision() {
-  titulo "Misión $GB_MISION: ${NOMBRES[GB_MISION]}"
+  titulo "Misión $GB_MISION: ${NOMBRES[GB_MISION]}" "vale $(puntos_con_pistas)"
   printf '%s\n\n' "${TEXTOS[GB_MISION]}"
   accion_comandos
-  aviso "Órdenes: mision · comandos · pista · comprobar · reiniciar · abandonar"
+  ordenes comprobar "pista -20" comandos mision reiniciar abandonar
 }
 accion_comandos() { explicar_comandos "${SOLUCIONES[GB_MISION]}"; }
 accion_pista() { dar_pista "${PISTAS_A[GB_MISION]}" "${PISTAS_B[GB_MISION]}"; }
@@ -823,9 +824,8 @@ jugar_mision() {
   terminar_partida
   (( p > 0 )) || { aviso "Misión sin completar."; return 1; }
   completar_nivel "mision.$1" "$p"
-  bien "¡Misión $1 completada! +$p puntos  $(estrellas "$p")"
-  printf '\nUna solución:\n'
-  mostrar_apunte "${NOMBRES[$1]}" "${SOLUCIONES[$1]}" "${LECCIONES[$1]}"
+  pantalla_nivel "¡Misión $1 completada!" "$p" "$ANTERIOR" "${NOMBRES[$1]}" "${SOLUCIONES[$1]}" "${LECCIONES[$1]}"
+  cerrar_partida
 }
 
 jugar_misiones() {

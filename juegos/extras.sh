@@ -1,4 +1,4 @@
-# shellcheck shell=bash
+# shellcheck shell=bash disable=SC2034
 # Sesión diaria, chuleta y logros. Todo sale del progreso guardado.
 
 # --- Sesión diaria: 5 preguntas y 3 retos, sin récords ---
@@ -12,7 +12,9 @@ jugar_diario() {
   jugar_contrarreloj || return 1
   guardar diario.ultimo "$(hoy)"
   anotar_racha
-  bien "¡Sesión completada! Racha: $(dias "$(leer_racha)"). Vuelve mañana."
+  COLOR_MARCO=$VERDE titulo '¡Sesión completada! Vuelve mañana.' "Racha: $(dias "$(leer_racha)")"
+  SIN_RECORD=''
+  cerrar_partida
 }
 
 # --- Chuleta: solo contiene lo que ya has resuelto ---
@@ -89,7 +91,10 @@ LOGROS=(
   'Estibador|completa las misiones de Docker'
   'Fin de la historia|termina el modo historia'
   'Con diploma|consigue tu certificado'
-  'Puerta blindada|completa las misiones de SSH y cortafuegos')
+  'Puerta blindada|completa las misiones de SSH y cortafuegos'
+  'Cazador de intrusos|termina la tercera aventura'
+  'Cita diaria|completa 7 retos del día'
+  'A la segunda|supera 10 fallos en el repaso')
 
 # Deja en CUMPLIDOS un 1 o un 0 por cada logro, en el mismo orden.
 calcular_logros() {
@@ -115,18 +120,27 @@ calcular_logros() {
     $((permisos == TOTAL_PERMISOS)) $((git == TOTAL_GIT)) $(($(leer_punto aventura2) > 0))
     $(($(leer_punto duelo) > 0)) $(($(leer_punto autor) > 0))
     $((sistemas == TOTAL_SISTEMAS)) $((docker == TOTAL_DOCKER)) $(($(leer_punto historia) > 0))
-    $(($(leer_punto certificado) > 0)) $((seguridad == TOTAL_SEGURIDAD)))
+    $(($(leer_punto certificado) > 0)) $((seguridad == TOTAL_SEGURIDAD))
+    $(($(leer_punto aventura3) > 0)) $(($(leer_punto reto.hechos) >= 7)) $(($(leer_punto fallos.superados) >= 10)))
+}
+
+# Deja en REPLY cuántos hay cumplidos (después de calcular_logros).
+contar_logros() {
+  local c
+  REPLY=0
+  for c in "${CUMPLIDOS[@]}"; do REPLY=$((REPLY + c)); done
 }
 
 ver_logros() {
   local i
   calcular_logros
-  seccion LOGROS
+  contar_logros
+  seccion "Logros · $REPLY/${#LOGROS[@]}"
   for i in "${!LOGROS[@]}"; do
     if ((CUMPLIDOS[i])); then
-      opcion '★' "$AMARILLO${LOGROS[i]%%|*}$FIN" "${LOGROS[i]#*|}"
+      opcion "$ESTRELLA" "$AMARILLO${LOGROS[i]%%|*}$FIN" "${LOGROS[i]#*|}"
     else
-      opcion '☆' "$GRIS${LOGROS[i]%%|*}$FIN" "$GRIS${LOGROS[i]#*|}$FIN"
+      opcion "$SIN_ESTRELLA" "$GRIS${LOGROS[i]%%|*}$FIN" "$GRIS${LOGROS[i]#*|}$FIN"
     fi
   done
 }
@@ -137,7 +151,7 @@ anunciar_logros() {
   calcular_logros
   for i in "${!LOGROS[@]}"; do
     if ((CUMPLIDOS[i])) && (( $(leer_punto "logro.$i") == 0 )); then
-      aviso "★ Logro desbloqueado: ${LOGROS[i]%%|*} (${LOGROS[i]#*|})"
+      aviso "$ESTRELLA Logro desbloqueado: ${LOGROS[i]%%|*} (${LOGROS[i]#*|})"
       guardar "logro.$i" 1
     fi
   done

@@ -114,9 +114,9 @@ prueba "dos pistas dejan 60 puntos" 0 test "$(puntos_con_pistas)" = 60
 
 # --- Quiz ---
 source "$GB_RAIZ/juegos/quiz.sh"
-prueba "quiz: 100 preguntas de 6 elementos" 0 test "${#PREGUNTAS[@]}" = 600
+prueba "quiz: 130 preguntas de 6 elementos" 0 test "${#PREGUNTAS[@]}" = 780
 prueba "quiz: enunciados sin repetir" 0 test \
-  "$(for ((i = 0; i < ${#PREGUNTAS[@]}; i += 6)); do echo "${PREGUNTAS[i]}"; done | sort -u | grep -c .)" = 100
+  "$(for ((i = 0; i < ${#PREGUNTAS[@]}; i += 6)); do echo "${PREGUNTAS[i]}"; done | sort -u | grep -c .)" = 130
 for ((i = 0; i < ${#PREGUNTAS[@]}; i += 6)); do
   distintas=$(printf '%s\n' "${PREGUNTAS[@]:i + 1:4}" | sort -u | grep -c .)
   prueba "quiz: opciones de «${PREGUNTAS[i]}»" 0 test "$distintas" = 4
@@ -179,8 +179,11 @@ ESPERADO=(3 'ana luis nginx eva' 1155 '10:03 ERROR disco db1 10:04 INFO login we
   '10:08 INFO fin web1 10:07 ERROR memoria web3 10:06 DEBUG cache db1 10:05 ERROR red web2 10:04 INFO login web1 10:03 ERROR disco db1 10:02 DEBUG carga web2 10:01 INFO inicio web1'
   '3:10:03 ERROR disco db1 5:10:05 ERROR red web2 7:10:07 ERROR memoria web3' 'luis eva'
   '10:01 INFO inicio srv1 10:02 DEBUG carga srv2 10:03 ERROR disco db1 10:04 INFO login srv1 10:05 ERROR red srv2 10:06 DEBUG cache db1 10:07 ERROR memoria srv3 10:08 INFO fin srv1'
-  'rojo,azul,verde,rojo,negro,azul,rojo' 4 alquiler '10:07 ERROR memoria web3')
-prueba "contrarreloj: 24 retos con su salida esperada" 0 test "${#RETOS[@]} ${#ESPERADO[@]}" = '48 24'
+  'rojo,azul,verde,rojo,negro,azul,rojo' 4 alquiler '10:07 ERROR memoria web3'
+  'web db cache' 2 'nginx node postgres redis' db 'RUN apk add curl RUN adduser -D app' alpine
+  'root soporte' 'daemon www' '30 2 * * * /opt/copia.sh */15 * * * * /opt/revisa.sh 0 8 1 * * /opt/informe.sh'
+  '/opt/copia.sh /opt/revisa.sh /opt/informe.sh' 5 '10.0.0.7 10.0.0.9' 10.0.0.9 2222 '22 80 443' 2)
+prueba "contrarreloj: 40 retos con su salida esperada" 0 test "${#RETOS[@]} ${#ESPERADO[@]}" = '80 40'
 for ((i = 0; i < ${#RETOS[@]} / 2; i++)); do
   ejecutar_reto "${RETOS[i * 2 + 1]}" 5
   prueba "reto $i" 0 test "$(salida_normal | paste -sd' ' -)" = "${ESPERADO[i]}"
@@ -262,6 +265,46 @@ if disponible_red; then
 else
   echo "Omitida la segunda aventura: faltan herramientas"
 fi
+
+# --- Tercera aventura ---
+source "$GB_RAIZ/juegos/aventura3.sh"
+GB_JUEGO=aventura3
+crear_partida
+(cd "$GB_DIR" && preparar_aventura)
+R=registros H='sistema/home/*/.ssh/authorized_keys'
+RASTRO=(''
+  "for ip in \$(grep Failed $R/auth.log | grep -oE '[0-9]+(\.[0-9]+){3}' | sort | uniq -c | awk '\$1 > 20 {print \$2}'); do grep Accepted $R/auth.log | grep -qF \"from \$ip \" && echo \$ip; done"
+  "zgrep -hF \" \$(cat \"\$GB_ESTADO/clave.1\") \" $R/auth.log* | sort | head -n 1 | cut -dT -f1"
+  "cat $H | grep -vxFf sistema/llaves_aprobadas.txt | awk '{print \$NF}' | sort -u"
+  'find sistema/usr -type f -perm -4000 -newer sistema/ultima_copia'
+  "awk -F, 'NR > 1 && \$3 !~ /^10\.0\.0\./ {s[\$3] += \$5} END {for (d in s) print s[d], d}' $R/conexiones.csv | sort -n | tail -n 1 | cut -d' ' -f2")
+for c in 1 2 3 4 5; do
+  prueba "puerta $c: clave falsa" 1 accion resolver nada
+  prueba "puerta $c: la pista de comandos da una sola clave" 0 test "$(en_juego "${RASTRO[c]}" | wc -l)" -eq 1
+  prueba "puerta $c: resuelto" 0 accion resolver "$(en_juego "${RASTRO[c]}")"
+done
+prueba "puerta 6: sin arreglar" 1 accion resolver cerrado
+en_juego 'echo "PermitRootLogin no" >> sistema/etc/ssh/sshd_config; echo "PasswordAuthentication no" >> sistema/etc/ssh/sshd_config'
+prueba "puerta 6: añadir al final no vale" 1 accion resolver cerrado
+en_juego "sed -i -e 's/^PermitRootLogin.*/PermitRootLogin no/' -e 's/^PasswordAuthentication.*/PasswordAuthentication no/' sistema/etc/ssh/sshd_config"
+prueba "puerta 6: resuelto" 0 accion resolver cerrado
+prueba "puerta 7: sin arreglar" 1 accion resolver cerrado
+en_juego "sed -i \"/\$(cat "$GB_ESTADO/clave.3")/d\" $H"
+prueba "puerta 7: faltan los permisos" 1 accion resolver cerrado
+en_juego "chmod 600 $H; cp sistema/home/ana/.ssh/authorized_keys guardada; : > sistema/home/ana/.ssh/authorized_keys"
+prueba "puerta 7: no se pueden borrar las demás" 1 accion resolver cerrado
+en_juego "cat guardada > sistema/home/ana/.ssh/authorized_keys"
+prueba "puerta 7: resuelto" 0 accion resolver cerrado
+prueba "puerta 8: sin arreglar" 1 accion resolver cerrado
+muro() { en_juego "printf '%s\n' '*filter' ':INPUT DROP [0:0]' $1 COMMIT > sistema/etc/reglas.v4"; }
+LIBRES="'-A INPUT -i lo -j ACCEPT' '-A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT' '-A INPUT -p tcp -s 10.0.0.0/24 --dport 22 -j ACCEPT' '-A INPUT -p tcp -m multiport --dports 80,443 -j ACCEPT'"
+FUERA="'-A INPUT -s $(cat "$GB_ESTADO/clave.1") -j DROP'"
+muro "$LIBRES $FUERA"
+prueba "puerta 8: el orden importa" 1 accion resolver cerrado
+muro "$FUERA $LIBRES"
+prueba "puerta 8: resuelto" 10 accion resolver cerrado
+prueba "puerta: 800 puntos" 0 test "$(leer_estado resultado)" = 800
+terminar_partida
 
 # --- Paquetes: Git y permisos especiales ---
 source "$GB_RAIZ/juegos/paquete.sh"
@@ -387,7 +430,7 @@ for ((i = 1; i < ${#RETOS[@]}; i += 2)); do prueba "explica: ${RETOS[i]}" 0 con_
 for GB_ARCHIVO in "${D_ARCHIVOS[@]:1}" "$DIR_MIAS/gatos.sh"; do
   prueba "explica: $GB_ARCHIVO" 0 test "$(cargar_mision "$GB_ARCHIVO"; listar_comandos_mision | grep -c 'te servirán')" = 1
 done
-for i in aventura aventura2; do
+for i in aventura aventura2 aventura3; do
   prueba "$i: todos los comandos de cada capítulo tienen explicación" 0 bash -c '
     source "$GB_RAIZ/lib/comun.sh"; source "$GB_RAIZ/juegos/'"$i"'.sh"
     ((${#COMANDOS_CAP[@]} == TOTAL_CAPITULOS + 1)) || exit 1
@@ -399,6 +442,27 @@ done
 prueba "examen: sin lista de comandos" 0 test -z "$(GB_EXAMEN=1 explicar_comandos 'grep x y')"
 prueba "quiz: explica lo mencionado" 0 test "$(explicar_mencionados '¿Qué hace grep -v?' | grep -c grep)" = 1
 prueba "diccionario: busca" 0 test "$(ver_comandos xyzzy | grep -c 'No hay nada')" = 1
+
+# --- Reto del día y repaso de fallos ---
+source "$GB_RAIZ/juegos/reto.sh"
+todos_los_dias() { local d; for ((d = 20900; d < 20900 + $2 / $3; d++)); do del_dia "$d" "$2" "$3"; echo "${#ELEGIDOS[@]}:${ELEGIDOS[*]}"; done; }
+prueba "reto: es igual para todos" 0 test "$(del_dia 20809 130 3; echo "${ELEGIDOS[*]}")" = "$(RANDOM=5; del_dia 20809 130 3; echo "${ELEGIDOS[*]}")"
+prueba "reto: cambia cada día" 0 test "$(del_dia 20809 130 3; echo "${ELEGIDOS[*]}")" != "$(del_dia 20810 130 3; echo "${ELEGIDOS[*]}")"
+prueba "reto: siempre salen 2" 0 test "$(todos_los_dias x 40 2 | cut -d: -f1 | sort -u)" = 2
+guardar reto.ultimo 20809; guardar reto.puntos 74; guardar reto.serie 101101
+prueba "reto: texto para compartir" 0 test "$(texto_para_compartir | sed -n 1,2p)" = "BashGames · Reto 1 (2026-12-22)
+$BLOQUE_NO$BLOQUE_SI$BLOQUE_SI $BLOQUE_NO$BLOQUE_SI  74/100"
+prueba "reto: uno al día" 0 grep -q 'Ya has jugado' <(GB_HOY=20809 jugar_reto_del_dia)
+anotar_fallo q.4 1
+prueba "fallos: acertar sin haber fallado no cuenta" 0 test "$(leer_punto fallos.superados)" = 0
+for i in 1 2 3 4 5; do anotar_fallo q.4 0; done; anotar_fallo q.9 0; anotar_fallo r.2 0
+buscar_fallos
+prueba "fallos: primero lo más fallado" 0 test "${FALLOS_Q[*]}/${FALLOS_R[*]}" = '4 9/2'
+SIN_FALLOS=1 anotar_fallo q.9 1
+for i in 1 2 3; do anotar_fallo q.4 1; done
+buscar_fallos
+prueba "fallos: se superan acertando" 0 test "${FALLOS_Q[*]} $(leer_punto fallos.superados)" = '9 1'
+anotar_fallo q.9 1; anotar_fallo r.2 1; guardar fallos.superados 0
 
 # --- Duelo ---
 source "$GB_RAIZ/juegos/duelo.sh"
@@ -429,7 +493,7 @@ prueba "chuleta: solo lo resuelto" 0 test "$(apuntes | tr -cd '\0' | wc -c)" -eq
 ver_chuleta XARGS > "$TMPDIR/chuleta"
 prueba "chuleta: filtra por palabra" 0 test "$(grep -c 'Idea clave' "$TMPDIR/chuleta")" = 1
 calcular_logros
-prueba "logros: solo el primero" 0 test "${CUMPLIDOS[*]}" = '1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0'
+prueba "logros: solo el primero" 0 test "${CUMPLIDOS[*]}" = '1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0'
 prueba "logros: se anuncian" 0 test "$(anunciar_logros | grep -c desbloqueado)" = 1
 prueba "logros: solo una vez" 0 test "$(anunciar_logros | grep -c desbloqueado)" = 0
 for ((i = 1; i <= TOTAL_MISIONES; i++)); do guardar "mision.$i" 100; done
@@ -439,8 +503,9 @@ for ((i = 1; i <= TOTAL_INICIO; i++)); do guardar "inicio.$i" 100; done
 for ((i = 1; i <= 8; i++)); do guardar "git.$i" 100; guardar "permisos.$i" 100; guardar "sistemas.$i" 100; guardar "docker.$i" 100; guardar "seguridad.$i" 100; done
 guardar historia 1; guardar certificado 1
 guardar aventura2 1; guardar duelo 1; guardar autor 1; guardar examen 70; guardar quiz 100; guardar contrarreloj 700; guardar aventura 1; guardar racha.max 7
+guardar aventura3 1; guardar reto.hechos 7; guardar fallos.superados 10
 calcular_logros
-prueba "logros: todos" 0 test "${CUMPLIDOS[*]}" = '1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1'
+prueba "logros: todos" 0 test "${CUMPLIDOS[*]}" = '1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1'
 prueba "logros: uno por condición" 0 test "${#LOGROS[@]}" = "${#CUMPLIDOS[@]}"
 prueba "diario: abandonar no cuenta" 1 jugar_diario < <(echo q)
 prueba "diario: no se marca" 0 test "$(leer_punto diario.ultimo)" = 0
@@ -455,7 +520,7 @@ prueba "historia: empieza en el primer paso" 0 test "$H_CAPITULO $H_PROXIMO" = '
 for ((i = 1; i <= 7; i++)); do guardar "inicio.$i" 80; done
 capitulo_actual
 prueba "historia: se desbloquea el capítulo 2" 0 test "$H_CAPITULO $H_PROXIMO" = '2 inicio:8'
-prueba "historia: no deja saltar capítulos" 0 test "$(jugar_historia < <(printf '5\n0\n') | grep -c 'sigue bloqueado')" = 1
+prueba "historia: no deja saltar capítulos" 0 test "$(jugar_historia < <(printf '5\n0\n') | grep -c 'no válida')" = 1
 for paso in $(printf '%s ' "${H_PASOS[@]}"); do
   case $paso in misiones:*) guardar "mision.${paso#*:}" 60 ;; aventura:1) guardar aventura 1 ;; aventura:2) guardar aventura2 1 ;; examen) ;; *) guardar "${paso/:/.}" 60 ;; esac
 done
@@ -508,7 +573,7 @@ if (( EUID == 0 )); then prueba "rechaza root" 1 bash "$GB_RAIZ/bashgames.sh" av
 prueba "permisos inexistente" 2 bash "$GB_RAIZ/bashgames.sh" --permitir-root permisos 9
 prueba "seguridad inexistente" 2 bash "$GB_RAIZ/bashgames.sh" --permitir-root seguridad 9
 prueba "sistemas inexistente" 2 bash "$GB_RAIZ/bashgames.sh" --permitir-root sistemas 9
-prueba "aventura inexistente" 2 bash "$GB_RAIZ/bashgames.sh" --permitir-root aventura 3
+prueba "aventura inexistente" 2 bash "$GB_RAIZ/bashgames.sh" --permitir-root aventura 4
 prueba "menú: abre y sale" 0 bash "$GB_RAIZ/bashgames.sh" < <(echo 0)
 
 # Progreso del nombre anterior (gamebash): se copia una vez y no se toca.

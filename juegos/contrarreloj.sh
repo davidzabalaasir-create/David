@@ -27,6 +27,22 @@ RETOS=(
 'Cuenta cuántos colores distintos hay en colores.txt (solo el número).' 'sort -u colores.txt | wc -l'
 'Muestra el nombre del gasto más alto de gastos.txt (solo el nombre).' "sort -k2,2nr gastos.txt | awk 'NR == 1 {print \$1}'"
 'Muestra solo la última línea ERROR de app.log.' 'grep ERROR app.log | tail -n 1'
+'Muestra los nombres de los contenedores activos de contenedores.txt (solo el nombre).' "awk '\$3 == \"activo\" {print \$1}' contenedores.txt"
+'Cuenta los contenedores parados de contenedores.txt (solo el número).' 'grep -c parado contenedores.txt'
+'Muestra las imágenes (2.ª columna) de contenedores.txt, sin la cabecera, sin repetir y en orden alfabético.' "tail -n +2 contenedores.txt | awk '{print \$2}' | sort -u"
+'Muestra el nombre del contenedor que usa el puerto 5432 en contenedores.txt (solo el nombre).' "awk '\$4 == 5432 {print \$1}' contenedores.txt"
+'Muestra las líneas de Dockerfile que empiezan por RUN.' "grep '^RUN' Dockerfile"
+'Muestra la imagen base de Dockerfile (solo lo que va tras FROM).' "awk '\$1 == \"FROM\" {print \$2}' Dockerfile"
+'Muestra las cuentas de passwd con UID 0 (3.er campo, solo el nombre).' "awk -F: '\$3 == 0 {print \$1}' passwd"
+'Muestra las cuentas de passwd que no pueden entrar: su línea acaba en nologin (solo el nombre).' "grep 'nologin\$' passwd | cut -d: -f1"
+'Muestra tareas.cron sin los comentarios (#) ni las líneas vacías.' "grep -vE '^(#|\$)' tareas.cron"
+'Muestra solo los comandos (último campo) de tareas.cron, sin contar los comentarios.' "awk '!/^#/ && NF {print \$NF}' tareas.cron"
+'Cuenta los intentos fallidos (Failed) de accesos.log (solo el número).' 'grep -c Failed accesos.log'
+'Muestra las direcciones IP con intentos fallidos de accesos.log, sin repetir y en orden.' "grep Failed accesos.log | grep -oE '[0-9]+(\\.[0-9]+){3}' | sort -u"
+'Muestra la dirección IP con más intentos fallidos de accesos.log (solo la IP).' "grep Failed accesos.log | grep -oE '[0-9]+(\\.[0-9]+){3}' | sort | uniq -c | sort -rn | awk 'NR == 1 {print \$2}'"
+'Muestra el puerto (opción Port) de sshd_config (solo el número).' "awk '\$1 == \"Port\" {print \$2}' sshd_config"
+'Muestra los puertos que siguen a --dport en reglas.txt (solo los números).' "grep -oE 'dport [0-9]+' reglas.txt | cut -d' ' -f2"
+'Cuenta las reglas de reglas.txt que terminan en DROP (solo el número).' "grep -c 'DROP\$' reglas.txt"
 )
 RETOS_POR_PARTIDA=8
 SEGUNDOS_POR_RETO=45
@@ -43,6 +59,21 @@ preparar_contrarreloj() {
     'no hay arroba aqui' > notas.txt
   printf '%s\n' 'producto,region,unidades' 'raton,norte,12' 'cable,sur,30' 'raton,sur,8' \
     'teclado,norte,5' 'cable,norte,10' > ventas.csv
+  printf '%s\n' 'NOMBRE IMAGEN ESTADO PUERTO' 'web nginx activo 80' 'api node parado 3000' \
+    'db postgres activo 5432' 'cache redis activo 6379' 'cola redis parado 6380' > contenedores.txt
+  printf '%s\n' 'FROM alpine' 'RUN apk add curl' 'COPY . /app' 'RUN adduser -D app' 'USER app' \
+    'CMD ["sh", "/app/inicio.sh"]' > Dockerfile
+  printf '%s\n' 'root:x:0:0:root:/root:/bin/bash' 'daemon:x:1:1::/usr/sbin:/usr/sbin/nologin' \
+    'ana:x:1000:1000:Ana:/home/ana:/bin/bash' 'www:x:33:33::/var/www:/usr/sbin/nologin' \
+    'soporte:x:0:0::/home/soporte:/bin/sh' > passwd
+  printf '%s\n' '# Copias' '30 2 * * * /opt/copia.sh' '' '# Cada 15 minutos' \
+    '*/15 * * * * /opt/revisa.sh' '0 8 1 * * /opt/informe.sh' > tareas.cron
+  printf '%s\n' 'Failed password for root from 10.0.0.9 port 4001' 'Accepted publickey for ana from 10.0.0.5 port 4002' \
+    'Failed password for root from 10.0.0.7 port 4003' 'Failed password for luis from 10.0.0.9 port 4004' \
+    'Failed password for root from 10.0.0.9 port 4005' 'Failed password for eva from 10.0.0.7 port 4006' > accesos.log
+  printf '%s\n' '#Port 22' 'Port 2222' 'PermitRootLogin no' 'PasswordAuthentication no' > sshd_config
+  printf '%s\n' '-A INPUT -i lo -j ACCEPT' '-A INPUT -s 10.0.0.9 -j DROP' '-A INPUT -p tcp --dport 22 -j ACCEPT' \
+    '-A INPUT -p tcp --dport 80 -j ACCEPT' '-A INPUT -p tcp --dport 443 -j ACCEPT' '-A INPUT -j DROP' > reglas.txt
   mkdir -p etc/nginx/sitios etc/ssh
   touch etc/red.conf etc/nginx/nginx.conf etc/nginx/sitios/web.conf etc/ssh/clave.pub etc/hosts
 }
@@ -65,14 +96,14 @@ ejecutar_reto() {
 
 salida_normal() { awk '{$1 = $1; print}' "$GB_ESTADO/salida" | tr -d '\0'; }
 
-# jugar_reto ÍNDICE ENCABEZADO: deja en GANADO los puntos (0 si no lo resuelve).
+# jugar_reto ÍNDICE: deja en GANADO los puntos (0 si no lo resuelve).
 # Devuelve 1 si el jugador abandona.
 jugar_reto() {
   local cmd esperado limite resta
   GANADO=0
   ejecutar_reto "${RETOS[$1 * 2 + 1]}" 5
   esperado=$(salida_normal)
-  printf '\n%s%s %s%s\n' "$NEGRITA" "$2" "${RETOS[$1 * 2]}" "$FIN"
+  printf '\n%s%s%s\n' "$NEGRITA" "${RETOS[$1 * 2]}" "$FIN"
   limite=$((SECONDS + SEGUNDOS_POR_RETO))
   while resta=$((limite - SECONDS)); ((resta > 0)); do
     cmd=''
@@ -91,6 +122,7 @@ jugar_reto() {
       resta=$((limite - SECONDS))
       GANADO=$((50 + 50 * (resta > 0 ? resta : 0) / SEGUNDOS_POR_RETO))
       bien "¡Correcto! +$GANADO"
+      anotar_fallo "r.$1" 1
       return 0
     fi
     head -n 10 "$GB_ESTADO/salida"
@@ -98,6 +130,7 @@ jugar_reto() {
     mal "Esa no es la salida pedida."
   done
   mal "Tiempo agotado."
+  anotar_fallo "r.$1" 0
 }
 
 # comandos_de_retos ÍNDICE...: explica los comandos que van a hacer falta, ordenados
@@ -112,7 +145,7 @@ comandos_de_retos() {
 }
 
 jugar_contrarreloj() {
-  local total=$((${#RETOS[@]} / 2)) indices=() i n=0 puntos=0
+  local total=$((${#RETOS[@]} / 2)) indices=() i n=0 puntos=0 historial=''
   RETOS_FALLADOS=()
   for ((i = 0; i < total; i++)); do indices+=("$i"); done
   barajar "${indices[@]}"
@@ -130,16 +163,20 @@ jugar_contrarreloj() {
 
   for i in "${indices[@]}"; do
     n=$((n + 1))
-    jugar_reto "$i" "$n/$RETOS_POR_PARTIDA." || { aviso "Contrarreloj abandonado."; terminar_partida; return 1; }
+    marcador "Reto $n/$RETOS_POR_PARTIDA" "$puntos" "$historial" "$RETOS_POR_PARTIDA"
+    jugar_reto "$i" || { aviso "Contrarreloj abandonado."; terminar_partida; return 1; }
     puntos=$((puntos + GANADO))
+    historial+=$((GANADO > 0))
     if ((GANADO == 0)); then RETOS_FALLADOS+=("$i"); fi
     printf '  Una solución: %s\n' "${RETOS[i * 2 + 1]}"
   done
   terminar_partida
-  titulo "Resultado: $puntos/$((RETOS_POR_PARTIDA * 100))"
   if [[ -z ${SIN_RECORD:-} ]]; then
-    if (( puntos > $(leer_punto contrarreloj) )); then bien "¡Nuevo récord!"; fi
+    pantalla_final Resultado "$puntos" $((RETOS_POR_PARTIDA * 100)) "$(leer_punto contrarreloj)"
     guardar_max contrarreloj "$puntos"
+  else
+    pantalla_final Resultado "$puntos" $((RETOS_POR_PARTIDA * 100))
   fi
   if (( puntos > 0 )); then anotar_racha; fi
+  cerrar_partida
 }

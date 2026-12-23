@@ -1,4 +1,4 @@
-# shellcheck shell=bash
+# shellcheck shell=bash disable=SC2034
 # Tus misiones: crear, probar, jugar y compartir.
 
 DIR_MIAS=$GB_DATOS/misiones
@@ -6,7 +6,7 @@ DIR_MIAS=$GB_DATOS/misiones
 crear_plantilla() {
   cat <<'FIN_PLANTILLA'
 # Misión de BashGames. Es un script de Bash: cambia lo que quieras.
-# Pruébala con:  ./bashgames.sh mias probar IDENTIFICADOR
+# Pruébala con:  bash bashgames.sh mias probar IDENTIFICADOR
 
 NOMBRE='Los gatos de la lista'
 
@@ -61,7 +61,7 @@ mia_nueva() {
   mkdir -p "$DIR_MIAS" && crear_plantilla > "$f" || return 1
   bien "Creada con un ejemplo que ya funciona:"
   echo "  $f"
-  echo "Edítala y pruébala con: ./bashgames.sh mias probar $id"
+  echo "Edítala y pruébala con: $GB_ORDEN mias probar $id"
 }
 
 # Una misión vale si sin tocar nada falla y con su solución se supera.
@@ -111,19 +111,22 @@ mia_instalar() {
   aviso "Una misión es un programa que se ejecuta con tus permisos. Instala solo las de gente de confianza."
   read -r -p "¿La has leído y quieres instalarla? [s/N]: " op || { echo; return 1; }
   if [[ ${op,,} != s* ]]; then echo "No se ha instalado."; return 1; fi
-  mkdir -p "$DIR_MIAS" && cp "$f" "$DIR_MIAS/$id.sh" && bien "Instalada. Juégala con: ./bashgames.sh mias $id"
+  mkdir -p "$DIR_MIAS" && cp "$f" "$DIR_MIAS/$id.sh" && bien "Instalada. Juégala con: $GB_ORDEN mias $id"
 }
 
 mia_jugar() {
   local f=$DIR_MIAS/$1.sh
   if ! id_valido "$1" || [[ ! -f $f ]]; then mal "No tienes ninguna misión llamada \"$1\"."; return 1; fi
-  jugar_archivo "$f" || return 1
-  guardar_max "mia.$1" "$PUNTOS_ARCHIVO"
+  jugar_archivo "$f" registrar_mia "mia.$1"
+}
+registrar_mia() { # CLAVE PUNTOS
+  ANTERIOR=$(leer_punto "$1")
+  guardar_max "$1" "$2"
   anotar_racha
 }
 
 jugar_mias() { # [nueva|probar|instalar] [ARGUMENTO], o un identificador
-  local archivos f id op i marca
+  local archivos f id i marca
   case ${1:-} in
     nueva | probar | instalar) "mia_$1" "${2:-}"; return ;;
     ?*) mia_jugar "$1"; return ;;
@@ -135,32 +138,28 @@ jugar_mias() { # [nueva|probar|instalar] [ARGUMENTO], o un identificador
     titulo "Tus misiones"
     archivos=()
     for f in "$DIR_MIAS"/[a-z0-9]*.sh; do if [[ -f $f ]]; then archivos+=("$f"); fi; done
-    if ((${#archivos[@]} == 0)); then echo "  Aún no tienes ninguna."; fi
+    printf '%sPara compartir una, envía su archivo. Para añadir la de otra persona:\n%s mias instalar ARCHIVO%s\n' "$GRIS" "$GB_ORDEN" "$FIN"
+    avisar_real
+    nuevo_menu
     for i in "${!archivos[@]}"; do
       id=$(basename "${archivos[i]}" .sh)
       punto "mia.$id"
       marca='   '
       if ((REPLY > 0)); then marca=$(estrellas "$REPLY"); fi
-      ANCHO_OPCION=40 opcion $((i + 1)) "$(nombre_mision "${archivos[i]}")" "$marca  $GRIS$id$FIN"
+      ANCHO_OPCION=40 agregar $((i + 1)) "$(nombre_mision "${archivos[i]}")" "$AMARILLO$marca$FIN  $GRIS$id$FIN"
     done
-    printf '\n'
-    opcion n 'Crear una nueva'
-    opcion 0 'Volver'
-    printf '\n%sPara compartir una, envía su archivo. Para añadir la de otra persona:\n./bashgames.sh mias instalar ARCHIVO\n%s%s\n\n' "$GRIS" "$AVISO_REAL" "$FIN"
-    read -r -p 'Elige: ' op || { echo; return 0; }
-    case $op in
-      0 | '') return 0 ;;
+    if ((${#archivos[@]} == 0)); then agregar '' "${GRIS}Aún no tienes ninguna.$FIN"; fi
+    agregar n 'Crear una nueva'
+    agregar 0 'Volver'
+    elegir "$( ((${#archivos[@]})) && echo 1 || echo n)" 10 || return 0
+    case $ELEGIDA in
+      0) return 0 ;;
+      '') ;;
       n)
         read -r -p 'Identificador (por ejemplo, mis-gatos): ' id || { echo; return 0; }
         mia_nueva "$id"
         ;;
-      *)
-        if [[ $op =~ ^[1-9][0-9]?$ ]] && ((op <= ${#archivos[@]})); then
-          mia_jugar "$(basename "${archivos[op - 1]}" .sh)"
-        else
-          mal "Opción no válida."
-        fi
-        ;;
+      *) mia_jugar "$(basename "${archivos[ELEGIDA - 1]}" .sh)" ;;
     esac
     pausa
   done

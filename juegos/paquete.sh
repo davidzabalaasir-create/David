@@ -37,19 +37,36 @@ nombre_mision() {
   done < "$1"
 }
 
+# etiqueta_archivo ARCHIVO: deja en REPLY de qué juego y nivel es.
+etiqueta_archivo() {
+  local n=${1##*/}
+  REPLY='Tu misión'
+  if [[ $1 != "$GB_RAIZ"/paquetes/* ]]; then return; fi
+  n=$((10#${n%%-*}))
+  case $1 in
+    */git/*) REPLY="Git $n" ;;
+    */docker/*) REPLY="Docker $n" ;;
+    */permisos/*) REPLY="Permisos $n" ;;
+    */sistemas/*) REPLY="Sistemas $n" ;;
+    */seguridad/*) REPLY="Seguridad $n" ;;
+  esac
+}
+
 accion_mision() {
   cargar_mision "$GB_ARCHIVO" || return 1
-  titulo "$NOMBRE"
+  etiqueta_archivo "$GB_ARCHIVO"
+  titulo "$NOMBRE" "$REPLY · vale $(puntos_con_pistas)"
   printf '%s\n\n' "$TEXTO"
   listar_comandos_mision
-  aviso "Órdenes: mision · comandos · pista · comprobar · reiniciar · abandonar"
+  ordenes comprobar "pista -20" comandos mision reiniciar abandonar
 }
 # Los de COMANDOS (elemento 'comando|explicación'), o los de la solución si no hay.
 listar_comandos_mision() {
   local c
   if [[ -n ${GB_EXAMEN:-} ]]; then return 0; fi
   if ((${#COMANDOS[@]} == 0)); then explicar_comandos "$SOLUCION"; return; fi
-  printf '%sComandos que te servirán:%s\n' "$NEGRITA" "$FIN"
+  medir_comandos "${COMANDOS[@]%%|*}"
+  insignia 'Comandos que te servirán'
   for c in "${COMANDOS[@]}"; do linea_comando "${c%%|*}" "${c#*|}"; done
   echo
 }
@@ -77,18 +94,19 @@ accion_reiniciar() {
 # apunte_archivo ARCHIVO [PREFIJO]
 apunte_archivo() (cargar_mision "$1" && mostrar_apunte "${2:+$2: }$NOMBRE" "$SOLUCION" "$LECCION")
 
-# jugar_archivo ARCHIVO: deja los puntos en PUNTOS_ARCHIVO.
+# jugar_archivo ARCHIVO FUNCIÓN CLAVE: al superarla llama a FUNCIÓN CLAVE PUNTOS, que los guarda.
 # El archivo se carga en un subproceso: así no puede alterar las funciones del juego.
 jugar_archivo() {
+  local p
   export GB_ARCHIVO=$1
   crear_partida
   (cargar_mision "$1" && cd "$GB_DIR" && preparar && abrir_shell paquete)
-  PUNTOS_ARCHIVO=$(leer_estado resultado)
+  p=$(leer_estado resultado)
   terminar_partida
-  ((PUNTOS_ARCHIVO > 0)) || { aviso "Misión sin completar."; return 1; }
-  bien "¡Misión completada! +$PUNTOS_ARCHIVO puntos  $(estrellas "$PUNTOS_ARCHIVO")"
-  printf '\nUna solución:\n'
-  apunte_archivo "$1"
+  ((p > 0)) || { aviso "Misión sin completar."; return 1; }
+  "$2" "$3" "$p"
+  (cargar_mision "$1" && pantalla_nivel '¡Misión completada!' "$p" "$ANTERIOR" "$NOMBRE" "$SOLUCION" "$LECCION")
+  cerrar_partida
 }
 
 # --- Paquetes incluidos ---
@@ -143,21 +161,17 @@ preparar_docker() {
 
 jugar_nivel_git() {
   if ! command -v git > /dev/null; then mal "Estas misiones necesitan git. Instálalo y vuelve."; return 1; fi
-  jugar_archivo "${G_ARCHIVOS[$1]}" || return 1
-  completar_nivel "git.$1" "$PUNTOS_ARCHIVO"
+  jugar_archivo "${G_ARCHIVOS[$1]}" completar_nivel "git.$1"
 }
 jugar_nivel_permisos() {
-  jugar_archivo "${P_ARCHIVOS[$1]}" || return 1
-  completar_nivel "permisos.$1" "$PUNTOS_ARCHIVO"
+  jugar_archivo "${P_ARCHIVOS[$1]}" completar_nivel "permisos.$1"
 }
 jugar_nivel_sistemas() {
-  jugar_archivo "${S_ARCHIVOS[$1]}" || return 1
-  completar_nivel "sistemas.$1" "$PUNTOS_ARCHIVO"
+  jugar_archivo "${S_ARCHIVOS[$1]}" completar_nivel "sistemas.$1"
 }
 jugar_nivel_docker() {
   preparar_docker || return 1
-  jugar_archivo "${D_ARCHIVOS[$1]}" || return 1
-  completar_nivel "docker.$1" "$PUNTOS_ARCHIVO"
+  jugar_archivo "${D_ARCHIVOS[$1]}" completar_nivel "docker.$1"
 }
 jugar_nivel_seguridad() {
   # Solo estas tres usan los programas de SSH; el resto trabaja con archivos.
@@ -165,8 +179,7 @@ jugar_nivel_seguridad() {
     mal "Esta misión necesita el cliente de SSH (paquete openssh-client). Instálalo y vuelve."
     return 1
   fi
-  jugar_archivo "${SG_ARCHIVOS[$1]}" || return 1
-  completar_nivel "seguridad.$1" "$PUNTOS_ARCHIVO"
+  jugar_archivo "${SG_ARCHIVOS[$1]}" completar_nivel "seguridad.$1"
 }
 jugar_seguridad() { elegir_nivel 'SSH y cortafuegos' seguridad "$TOTAL_SEGURIDAD" SG_NOMBRES jugar_nivel_seguridad "${1:-}"; }
 jugar_git() { elegir_nivel Git git "$TOTAL_GIT" G_NOMBRES jugar_nivel_git "${1:-}"; }
