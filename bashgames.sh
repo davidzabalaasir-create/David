@@ -17,7 +17,7 @@ if [[ -n ${GB_EN_DOCKER:-} ]]; then GB_ORDEN='bash jugar-en-docker.sh'; fi
 
 # shellcheck source=lib/comun.sh
 source "$GB_RAIZ/lib/comun.sh"
-for juego in inicio misiones taller quiz contrarreloj paquete mias duelo extras reto examen historia certificado; do
+for juego in inicio misiones taller quiz contrarreloj paquete mias averia duelo extras reto examen historia certificado; do
   # shellcheck source=/dev/null
   source "$GB_RAIZ/juegos/$juego.sh"
 done
@@ -52,6 +52,7 @@ Jugar
   quiz            10 preguntas de opción múltiple
   contrarreloj    Escribe el comando antes de que acabe el tiempo
   aventura [N]    1: El servidor fantasma · 2: El faro apagado · 3: La puerta trasera
+  averia          Algo ha dejado de funcionar: encuentra la causa en $MINUTOS_AVERIA minutos
   duelo           Dos personas, los mismos retos
   reto            El reto del día: igual para todos, con resultado para compartir
 
@@ -85,7 +86,7 @@ calcular_rango() {
     contar_hechos "${r% *}" "${r#* }"
     total=$((total + PUNTOS))
   done
-  for r in examen quiz contrarreloj aventura aventura2 aventura3 reto; do
+  for r in examen quiz contrarreloj aventura aventura2 aventura3 reto averia; do
     punto "$r"
     total=$((total + REPLY))
   done
@@ -141,6 +142,7 @@ JUEGOS=(
   'jugar|duelo|Duelo|texto 2 jugadores'
   'jugar|aventura 3|La puerta trasera|record aventura3 800'
   'jugar|reto|Reto del día|reto'
+  'jugar|averia|Simulacro de avería|averia'
   'progreso|diario|Sesión diaria|texto unos 10 minutos'
   'progreso|examen|Examen|record examen 100'
   'progreso|puntos|Progreso y logros|texto tu ficha completa'
@@ -170,7 +172,7 @@ ver_puntos() {
     for fila in "${JUEGOS[@]}"; do
       IFS='|' read -r _ _ nombre detalle <<< "$fila"
       case $grupo:$detalle in
-        niveles:niveles* | récords:quiz | récords:record* | récords:reto) opcion '' "$nombre" "$(detalle_juego "$detalle")" ;;
+        niveles:niveles* | récords:quiz | récords:record* | récords:reto | récords:averia) opcion '' "$nombre" "$(detalle_juego "$detalle")" ;;
       esac
     done
   done
@@ -231,6 +233,7 @@ recomendar() {
   elif (($(leer_punto aventura) == 0)); then SIGUIENTE=(aventura 1 "Aventura: El servidor fantasma")
   elif (($(leer_punto aventura2) == 0)); then SIGUIENTE=(aventura 2 "Aventura: El faro apagado")
   elif (($(leer_punto aventura3) == 0)); then SIGUIENTE=(aventura 3 "Aventura: La puerta trasera")
+  elif (($(leer_punto averia) == 0)); then SIGUIENTE=(averia '' "Simulacro de avería: encuentra la causa")
   elif (($(leer_punto examen) < 50)); then SIGUIENTE=(examen '' "Examen: comprueba lo que sabes")
   else SIGUIENTE=(contrarreloj '' "Contrarreloj: mejora tu récord"); fi
 }
@@ -270,7 +273,7 @@ abrir_juego() { # JUEGO [ARGUMENTOS]
   shift
   case $juego in
     inicio | misiones | permisos | sistemas | seguridad | git | docker | taller | mias) con_comandos_reales "jugar_$juego" "$@" ;;
-    contrarreloj | duelo | diario | examen | historia) con_comandos_reales "jugar_$juego" ;;
+    contrarreloj | averia | duelo | diario | examen | historia) con_comandos_reales "jugar_$juego" ;;
     aventura) con_comandos_reales elegir_aventura "$@" ;;
     reto) con_comandos_reales jugar_reto_del_dia ;;
     fallos) con_comandos_reales jugar_fallos ;;

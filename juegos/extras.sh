@@ -94,11 +94,13 @@ LOGROS=(
   'Puerta blindada|completa las misiones de SSH y cortafuegos'
   'Cazador de intrusos|termina la tercera aventura'
   'Cita diaria|completa 7 retos del día'
-  'A la segunda|supera 10 fallos en el repaso')
+  'A la segunda|supera 10 fallos en el repaso'
+  'Primera guardia|resuelve un simulacro de avería'
+  'Bombero|resuelve las 9 averías distintas')
 
 # Deja en CUMPLIDOS un 1 o un 0 por cada logro, en el mismo orden.
 calcular_logros() {
-  local n hechas=0 perfectas=0 arreglos pasos permisos git sistemas docker seguridad firmes=0 red=0
+  local n hechas=0 perfectas=0 arreglos pasos permisos git sistemas docker seguridad averias firmes=0 red=0
   for ((n = 1; n <= TOTAL_MISIONES; n++)); do
     punto "mision.$n"
     hechas=$((hechas + (REPLY > 0))) perfectas=$((perfectas + (REPLY == 100)))
@@ -112,6 +114,7 @@ calcular_logros() {
   contar_hechos sistemas "$TOTAL_SISTEMAS"; sistemas=$HECHOS
   contar_hechos docker "$TOTAL_DOCKER"; docker=$HECHOS
   contar_hechos seguridad "$TOTAL_SEGURIDAD"; seguridad=$HECHOS
+  contar_averias; averias=$REPLY
   CUMPLIDOS=($((hechas > 0)) $((hechas * 2 >= TOTAL_MISIONES)) $((hechas == TOTAL_MISIONES))
     $((perfectas >= 10)) $((arreglos == TOTAL_TALLER)) $((firmes >= 20))
     $(($(leer_punto quiz) == 100)) $(($(leer_punto contrarreloj) >= 700))
@@ -121,7 +124,8 @@ calcular_logros() {
     $(($(leer_punto duelo) > 0)) $(($(leer_punto autor) > 0))
     $((sistemas == TOTAL_SISTEMAS)) $((docker == TOTAL_DOCKER)) $(($(leer_punto historia) > 0))
     $(($(leer_punto certificado) > 0)) $((seguridad == TOTAL_SEGURIDAD))
-    $(($(leer_punto aventura3) > 0)) $(($(leer_punto reto.hechos) >= 7)) $(($(leer_punto fallos.superados) >= 10)))
+    $(($(leer_punto aventura3) > 0)) $(($(leer_punto reto.hechos) >= 7)) $(($(leer_punto fallos.superados) >= 10))
+    $(($(leer_punto averia) > 0)) $((averias == TOTAL_AVERIAS)))
   # Un logro conseguido no se pierde aunque después se añadan niveles.
   for n in "${!CUMPLIDOS[@]}"; do
     if (($(leer_punto "logro.$n") > 0)); then CUMPLIDOS[n]=1; fi

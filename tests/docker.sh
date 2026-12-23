@@ -18,7 +18,11 @@ MAL=(''
   'docker run --name bashgames-x -v bashgames-datos:/datos alpine sh -c "echo sigo aqui > /datos/nota.txt"'
   'docker run -d --name bashgames-api -e MODO=produccion alpine sleep 3600'
   'printf "FROM alpine\\nRUN adduser -D app\\nCOPY . /app\\nUSER app\\nCMD [\\"sh\\", \\"/app/programa.sh\\"]\\n" > app/Dockerfile; docker build -q -t bashgames-segura app'
-  'docker network create bashgames-red; docker run --name bashgames-app --network bashgames-red alpine ping -c 1 -W 1 bashgames-db')
+  'docker network create bashgames-red; docker run --name bashgames-app --network bashgames-red alpine ping -c 1 -W 1 bashgames-db'
+  'cd tienda; printf "  web:\n    image: alpine\n    command: sleep 3600\n" >> compose.yaml; docker compose up -d'
+  'cd tienda; printf "    depends_on: [db]\n" >> compose.yaml; docker compose up -d'
+  'cd tienda; sed -n "s/^ *CLAVE: /CLAVE=/p" compose.yaml > .env; sed -i "s/CLAVE: .*/CLAVE: \${CLAVE}/" compose.yaml; docker compose up -d'
+  'cd tienda; docker compose logs | grep -oE "AVISO E[0-9]+" | head -n 1 | cut -d" " -f2 > ../codigo.txt; docker compose down -v')
 # Un contenedor ajeno no se toca.
 docker run -d --name ajeno-bashgames-prueba alpine sleep 600 > /dev/null
 for ((i = 1; i <= TOTAL_DOCKER; i++)); do probar_paquete "${D_ARCHIVOS[i]}" "${MAL[i]}"; done

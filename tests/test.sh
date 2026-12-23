@@ -114,9 +114,9 @@ prueba "dos pistas dejan 60 puntos" 0 test "$(puntos_con_pistas)" = 60
 
 # --- Quiz ---
 source "$GB_RAIZ/juegos/quiz.sh"
-prueba "quiz: 130 preguntas de 6 elementos" 0 test "${#PREGUNTAS[@]}" = 780
+prueba "quiz: 145 preguntas de 6 elementos" 0 test "${#PREGUNTAS[@]}" = 870
 prueba "quiz: enunciados sin repetir" 0 test \
-  "$(for ((i = 0; i < ${#PREGUNTAS[@]}; i += 6)); do echo "${PREGUNTAS[i]}"; done | sort -u | grep -c .)" = 130
+  "$(for ((i = 0; i < ${#PREGUNTAS[@]}; i += 6)); do echo "${PREGUNTAS[i]}"; done | sort -u | grep -c .)" = 145
 for ((i = 0; i < ${#PREGUNTAS[@]}; i += 6)); do
   distintas=$(printf '%s\n' "${PREGUNTAS[@]:i + 1:4}" | sort -u | grep -c .)
   prueba "quiz: opciones de «${PREGUNTAS[i]}»" 0 test "$distintas" = 4
@@ -182,8 +182,9 @@ ESPERADO=(3 'ana luis nginx eva' 1155 '10:03 ERROR disco db1 10:04 INFO login we
   'rojo,azul,verde,rojo,negro,azul,rojo' 4 alquiler '10:07 ERROR memoria web3'
   'web db cache' 2 'nginx node postgres redis' db 'RUN apk add curl RUN adduser -D app' alpine
   'root soporte' 'daemon www' '30 2 * * * /opt/copia.sh */15 * * * * /opt/revisa.sh 0 8 1 * * /opt/informe.sh'
-  '/opt/copia.sh /opt/revisa.sh /opt/informe.sh' 5 '10.0.0.7 10.0.0.9' 10.0.0.9 2222 '22 80 443' 2)
-prueba "contrarreloj: 40 retos con su salida esperada" 0 test "${#RETOS[@]} ${#ESPERADO[@]}" = '80 40'
+  '/opt/copia.sh /opt/revisa.sh /opt/informe.sh' 5 '10.0.0.7 10.0.0.9' 10.0.0.9 2222 '22 80 443' 2
+  tienda.example '/ /img/' '*-*-* 03:30:00' 'Unit Timer Install' 'informes buscador' 2 'nginx node postgres' '3 eva 2 ana 1 luis')
+prueba "contrarreloj: 48 retos con su salida esperada" 0 test "${#RETOS[@]} ${#ESPERADO[@]}" = '96 48'
 for ((i = 0; i < ${#RETOS[@]} / 2; i++)); do
   ejecutar_reto "${RETOS[i * 2 + 1]}" 5
   prueba "reto $i" 0 test "$(salida_normal | paste -sd' ' -)" = "${ESPERADO[i]}"
@@ -354,8 +355,8 @@ export GB_JUEGO=paquete GB_ARCHIVO
 export HOME_REAL=$HOME HOME=$TMPDIR/casa
 mkdir -p "$HOME"
 printf '[commit]\n\tgpgsign = true\n[init]\n\tdefaultBranch = otra\n[core]\n\thooksPath = /no\n' > "$HOME/.gitconfig"
-prueba "número de misiones por paquete" 0 test "$TOTAL_GIT $TOTAL_PERMISOS $TOTAL_SISTEMAS $TOTAL_DOCKER $TOTAL_SEGURIDAD" = '12 8 12 8 8'
-prueba "se leen los 48 títulos" 0 test "$(printf '%s\n' "${G_NOMBRES[@]:1}" "${P_NOMBRES[@]:1}" "${S_NOMBRES[@]:1}" "${D_NOMBRES[@]:1}" "${SG_NOMBRES[@]:1}" | grep -c .)" = 48
+prueba "número de misiones por paquete" 0 test "$TOTAL_GIT $TOTAL_PERMISOS $TOTAL_SISTEMAS $TOTAL_DOCKER $TOTAL_SEGURIDAD" = '12 8 12 12 8'
+prueba "se leen los 52 títulos" 0 test "$(printf '%s\n' "${G_NOMBRES[@]:1}" "${P_NOMBRES[@]:1}" "${S_NOMBRES[@]:1}" "${D_NOMBRES[@]:1}" "${SG_NOMBRES[@]:1}" | grep -c .)" = 52
 for f in "${G_ARCHIVOS[@]:1}" "${P_ARCHIVOS[@]:1}" "${S_ARCHIVOS[@]:1}" "${SG_ARCHIVOS[@]:1}"; do
   n=${f#*/paquetes/}
   n=${n%%-*}
@@ -506,7 +507,49 @@ prueba "duelo: gana quien más puntos tiene" 0 grep -q '¡Gana Ana!' "$TMPDIR/du
 prueba "duelo: cuenta" 0 test "$(leer_punto duelo)" = 1
 RETOS=("${RETOS_ANTES[@]}")
 
+# --- Simulacro de avería ---
+source "$GB_RAIZ/juegos/averia.sh"
+export GB_JUEGO=averia
+prueba "averías: textos completos" 0 test "${#A_NOMBRES[@]} ${#A_PISTAS_A[@]} ${#A_SOLUCIONES[@]} ${#A_LECCIONES[@]}" = '10 10 10 10'
+MAL_AVERIA=('' 'printf "#!/usr/bin/env bash\necho listo\n" > tienda/bin/cobrar; chmod +x tienda/bin/cobrar' 'ln -sfn versiones/v1 tienda/actual'
+  'sed -i s/80800/9090/ tienda/config/tienda.conf' 'sed -i /\;/d tienda/datos/productos.csv' 'echo "echo hecho" > tienda/arrancar.sh'
+  'rm tienda/tienda.pid' 'truncate -s 3M tienda/registros/depuracion.log' 'echo exit > tienda/bin/cobrar' 'tar -xzf tienda/copias/2026-12-14.tar.gz -C tienda')
+for ((n = 1; n <= TOTAL_AVERIAS; n++)); do
+  export GB_MISION=$n
+  crear_partida
+  (cd "$GB_DIR" && preparar_averia "$n")
+  date +%s > "$GB_ESTADO/empezo"
+  prueba "avería $n: no arranca" 1 en_juego 'tienda/arrancar.sh'
+  prueba "avería $n: el registro dice por qué" 0 en_juego 'tail -n 1 tienda/registros/tienda.log | grep -q ERROR'
+  prueba "avería $n: sin resolver" 1 accion comprobar
+  en_juego "${MAL_AVERIA[n]}" > /dev/null 2>&1
+  prueba "avería $n: mal resuelta" 1 accion comprobar
+  prueba "avería $n: reiniciar" 0 accion reiniciar
+  prueba "avería $n: tras reiniciar" 1 accion comprobar
+  en_juego "${A_SOLUCIONES[n]}" > /dev/null 2>&1
+  sleep 0.1
+  prueba "avería $n: arranca" 0 en_juego 'tienda/arrancar.sh'
+  prueba "avería $n: resuelta" 10 accion comprobar
+  prueba "avería $n: 100 puntos" 0 test "$(leer_estado resultado)" = 100
+done
+echo $(($(date +%s) - 185)) > "$GB_ESTADO/empezo"
+accion pista > /dev/null
+prueba "avería: 3 minutos y una pista" 0 test "$(puntos_averia)" = 65
+echo $(($(date +%s) - 601)) > "$GB_ESTADO/empezo"
+prueba "avería: sin tiempo termina" 10 accion comprobar
+prueba "avería: la lista de comandos es la misma siempre" 0 test "$(accion comandos | grep -c .)" -ge 9
+terminar_partida
+rm -rf "$GB_DATOS"
+for ((n = 1; n <= 8; n++)); do guardar "averia.$n" 50; done
+elegir_averia
+prueba "averías: primero la que falta" 0 test "$GB_MISION" = 9
+guardar averia.9 50; guardar averia.ultima 4
+for i in {1..30}; do elegir_averia; echo "$GB_MISION"; done > "$TMPDIR/averias"
+prueba "averías: no repite la última" 1 grep -qx 4 "$TMPDIR/averias"
+rm -rf "$GB_DATOS"
+
 # --- Chuleta, logros y sesión diaria ---
+source "$GB_RAIZ/juegos/averia.sh"
 source "$GB_RAIZ/juegos/extras.sh"
 rm -rf "$GB_DATOS"
 prueba "chuleta vacía" 0 test "$(apuntes | wc -c)" -eq 0
@@ -515,7 +558,7 @@ prueba "chuleta: solo lo resuelto" 0 test "$(apuntes | tr -cd '\0' | wc -c)" -eq
 ver_chuleta XARGS > "$TMPDIR/chuleta"
 prueba "chuleta: filtra por palabra" 0 test "$(grep -c 'Idea clave' "$TMPDIR/chuleta")" = 1
 calcular_logros
-prueba "logros: solo el primero" 0 test "${CUMPLIDOS[*]}" = '1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0'
+prueba "logros: solo el primero" 0 test "${CUMPLIDOS[*]}" = '1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0'
 prueba "logros: se anuncian" 0 test "$(anunciar_logros | grep -c desbloqueado)" = 1
 prueba "logros: solo una vez" 0 test "$(anunciar_logros | grep -c desbloqueado)" = 0
 for ((i = 1; i <= TOTAL_MISIONES; i++)); do guardar "mision.$i" 100; done
@@ -525,9 +568,10 @@ for ((i = 1; i <= TOTAL_INICIO; i++)); do guardar "inicio.$i" 100; done
 for ((i = 1; i <= 12; i++)); do guardar "git.$i" 100; guardar "permisos.$i" 100; guardar "sistemas.$i" 100; guardar "docker.$i" 100; guardar "seguridad.$i" 100; done
 guardar historia 1; guardar certificado 1
 guardar aventura2 1; guardar duelo 1; guardar autor 1; guardar examen 70; guardar quiz 100; guardar contrarreloj 700; guardar aventura 1; guardar racha.max 7
+guardar averia 80; for ((i = 1; i <= 9; i++)); do guardar "averia.$i" 80; done
 guardar aventura3 1; guardar reto.hechos 7; guardar fallos.superados 10
 calcular_logros
-prueba "logros: todos" 0 test "${CUMPLIDOS[*]}" = '1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1'
+prueba "logros: todos" 0 test "${CUMPLIDOS[*]}" = '1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1'
 prueba "logros: uno por condición" 0 test "${#LOGROS[@]}" = "${#CUMPLIDOS[@]}"
 prueba "diario: abandonar no cuenta" 1 jugar_diario < <(echo q)
 prueba "diario: no se marca" 0 test "$(leer_punto diario.ultimo)" = 0
