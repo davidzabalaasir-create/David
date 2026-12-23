@@ -317,6 +317,10 @@ declare -A MAL_PAQUETE=(
   [git/06]='cd proyecto; git rev-parse HEAD > ../culpable.txt'
   [git/07]='cd proyecto; git merge -q experimento'
   [git/08]='cd proyecto; sed -i s/80800/8080/ app.txt; git commit -qam todo'
+  [git/09]='git clone -q servidor.git proyecto; cd proyecto; echo "probar el pago" >> tareas.txt; git commit -qam "sin enviar"'
+  [git/10]='cd proyecto; git push -q --force'
+  [git/11]='cd proyecto; git add validar.txt; git commit -qm "Añade el formulario"'
+  [git/12]='cd proyecto; git merge -q --no-edit buscador'
   [permisos/01]="printf '%s\n' 4755 2775 1777 4744 2751 3771 > octal.txt"
   [permisos/02]='chmod 777 buzon'
   [permisos/03]='chmod -R 2770 equipo'
@@ -332,6 +336,10 @@ declare -A MAL_PAQUETE=(
   [sistemas/06]="echo 'ana ALL=(ALL) NOPASSWD: ALL' > sudoers-ana; chmod 440 sudoers-ana"
   [sistemas/07]="printf '%s\\n' '/var/log/tienda/*.log {' weekly 'rotate 7' compress missingok notifempty '}' > tienda.rotate"
   [sistemas/08]="echo \"UUID=\$(grep '\"datos\"' discos.txt | sed 's/.*PARTUUID=\"\(.*\)\"/\1/') /datos ext4 defaults,nofail 0 2\" >> sistema/etc/fstab"
+  [sistemas/09]="printf '%s\\n' '[Timer]' 'OnCalendar=*-*-* *:30:00' Persistent=true '[Install]' WantedBy=timers.target > copia.timer"
+  [sistemas/10]="grep '^sudo:' sistema/etc/group | cut -d: -f4 | tr , '\\n' | sort -u > admins.txt"
+  [sistemas/11]="printf '%s\\n' 'server {' 'listen 80;' 'server_name tienda.example;' 'location / {' 'proxy_pass http://127.0.0.1:3000;' 'root /srv/tienda;' '}' 'location /img/ {' 'proxy_set_header Host \$host;' '}' '}' > tienda.conf"
+  [sistemas/12]="sed -nE 's/.*Killed process [0-9]+ \\(([^)]+)\\) total-vm:([0-9]+)kB.*/\\1 \\2/p' nucleo.txt | sort -k2,2nr > muertos.txt"
   [seguridad/01]="ssh-keygen -q -t ed25519 -f .ssh/empresa -C ana@portatil -N ''; ssh-keygen -lf .ssh/empresa.pub > huella.txt"
   [seguridad/02]="sed -i /luis/d .ssh/authorized_keys; cat eva.pub >> .ssh/authorized_keys; chmod 700 .ssh; chmod 600 .ssh/authorized_keys"
   [seguridad/03]="printf '%s\\n' 'Host *' 'Port 2222' 'Host tienda' 'HostName 10.0.0.5' 'User deploy' 'IdentityFile ~/.ssh/empresa' 'Host interno' 'HostName 192.168.50.7' 'User ana' 'ProxyJump tienda' > .ssh/config"
@@ -346,8 +354,8 @@ export GB_JUEGO=paquete GB_ARCHIVO
 export HOME_REAL=$HOME HOME=$TMPDIR/casa
 mkdir -p "$HOME"
 printf '[commit]\n\tgpgsign = true\n[init]\n\tdefaultBranch = otra\n[core]\n\thooksPath = /no\n' > "$HOME/.gitconfig"
-prueba "hay 8 misiones por paquete" 0 test "$TOTAL_GIT $TOTAL_PERMISOS $TOTAL_SISTEMAS $TOTAL_DOCKER $TOTAL_SEGURIDAD" = '8 8 8 8 8'
-prueba "se leen los 40 títulos" 0 test "$(printf '%s\n' "${G_NOMBRES[@]:1}" "${P_NOMBRES[@]:1}" "${S_NOMBRES[@]:1}" "${D_NOMBRES[@]:1}" "${SG_NOMBRES[@]:1}" | grep -c .)" = 40
+prueba "número de misiones por paquete" 0 test "$TOTAL_GIT $TOTAL_PERMISOS $TOTAL_SISTEMAS $TOTAL_DOCKER $TOTAL_SEGURIDAD" = '12 8 12 8 8'
+prueba "se leen los 48 títulos" 0 test "$(printf '%s\n' "${G_NOMBRES[@]:1}" "${P_NOMBRES[@]:1}" "${S_NOMBRES[@]:1}" "${D_NOMBRES[@]:1}" "${SG_NOMBRES[@]:1}" | grep -c .)" = 48
 for f in "${G_ARCHIVOS[@]:1}" "${P_ARCHIVOS[@]:1}" "${S_ARCHIVOS[@]:1}" "${SG_ARCHIVOS[@]:1}"; do
   n=${f#*/paquetes/}
   n=${n%%-*}
@@ -367,6 +375,20 @@ otra_solucion "${S_ARCHIVOS[3]}" "printf '%s\n' '# mis tareas' '0 8 1 * * /opt/i
 otra_solucion "${S_ARCHIVOS[6]}" "echo 'ana  ALL = ( root ) NOPASSWD : /usr/bin/systemctl restart nginx' > sudoers-ana; chmod 440 sudoers-ana"
 otra_solucion "${SG_ARCHIVOS[5]}" "sed -i -e '/^P[ea]/d' -e '1i permitrootlogin=no\\nPasswordAuthentication no\\nAllowUsers eva\\nAllowUsers ana' sshd_config"
 otra_solucion "${SG_ARCHIVOS[8]}" "printf '%s\\n' '*filter' ':INPUT ACCEPT [0:0]' '-A INPUT --in-interface lo -j ACCEPT' '-A INPUT -m state --state RELATED,ESTABLISHED -j ACCEPT' '-A INPUT -p tcp -m multiport --dports 80,443 -j ACCEPT' '-A INPUT ! -s 1.1.1.1 -j DROP' COMMIT | sed 's/! -s 1.1.1.1/-p tcp -s 10.0.0.0\\/25 --dport 22/; s/22 -j DROP/22 -j ACCEPT\\n-A INPUT -p tcp -s 10.0.0.128\\/25 --dport 22 -j ACCEPT\\n-A INPUT -j REJECT/' > reglas.v4"
+otra_solucion "${G_ARCHIVOS[10]}" 'cd proyecto; git pull -q --no-rebase --no-edit; git push -q'
+otra_solucion "${G_ARCHIVOS[11]}" 'cd proyecto; git reset -q --soft HEAD~1; git add .; git commit -qm "Añade el formulario"'
+otra_solucion "${G_ARCHIVOS[12]}" 'cd proyecto; git cherry-pick main..buscador'
+otra_solucion "${S_ARCHIVOS[9]}" "printf '%s\\n' '[Timer]' 'OnCalendar = 3:30' 'Persistent = yes # siempre' '[Install]' WantedBy=timers.target > copia.timer"
+otra_solucion "${S_ARCHIVOS[11]}" "echo 'server{listen 0.0.0.0:80;server_name tienda.example;location /img/{root /srv/tienda/;}location /{proxy_set_header Host \$host;proxy_pass http://127.0.0.1:3000/;}}' > tienda.conf"
+nginx_roto() { # Le quita a la solución lo que diga la expresión de sed.
+  GB_ARCHIVO=${S_ARCHIVOS[11]}
+  en_paquete "$(cargar_mision "$GB_ARCHIVO"; printf '%s' "$SOLUCION")"
+  en_juego "sed -i '$1' tienda.conf"
+  accion comprobar
+}
+prueba "nginx: falta un punto y coma" 1 nginx_roto 's/listen 80;/listen 80/'
+prueba "nginx: falta una llave" 1 nginx_roto '$d'
+prueba "nginx: sobra una llave" 1 nginx_roto '$a }'
 # El simulador de cortafuegos rechaza lo que iptables no aceptaría.
 source "$GB_RAIZ/paquetes/seguridad/_comun.sh"
 reglas() { printf '%s\n' '*filter' ':INPUT DROP [0:0]' "$1" COMMIT > "$TMPDIR/reglas"; leer_reglas "$TMPDIR/reglas"; }
@@ -500,7 +522,7 @@ for ((i = 1; i <= TOTAL_MISIONES; i++)); do guardar "mision.$i" 100; done
 for ((i = 1; i <= TOTAL_TALLER; i++)); do guardar "taller.$i" 100; done
 for ((i = 0; i < 20; i++)); do guardar "repaso.$i.caja" 3; done
 for ((i = 1; i <= TOTAL_INICIO; i++)); do guardar "inicio.$i" 100; done
-for ((i = 1; i <= 8; i++)); do guardar "git.$i" 100; guardar "permisos.$i" 100; guardar "sistemas.$i" 100; guardar "docker.$i" 100; guardar "seguridad.$i" 100; done
+for ((i = 1; i <= 12; i++)); do guardar "git.$i" 100; guardar "permisos.$i" 100; guardar "sistemas.$i" 100; guardar "docker.$i" 100; guardar "seguridad.$i" 100; done
 guardar historia 1; guardar certificado 1
 guardar aventura2 1; guardar duelo 1; guardar autor 1; guardar examen 70; guardar quiz 100; guardar contrarreloj 700; guardar aventura 1; guardar racha.max 7
 guardar aventura3 1; guardar reto.hechos 7; guardar fallos.superados 10
@@ -572,7 +594,7 @@ if (( EUID == 0 )); then prueba "rechaza root" 1 bash "$GB_RAIZ/bashgames.sh" av
 
 prueba "permisos inexistente" 2 bash "$GB_RAIZ/bashgames.sh" --permitir-root permisos 9
 prueba "seguridad inexistente" 2 bash "$GB_RAIZ/bashgames.sh" --permitir-root seguridad 9
-prueba "sistemas inexistente" 2 bash "$GB_RAIZ/bashgames.sh" --permitir-root sistemas 9
+prueba "sistemas inexistente" 2 bash "$GB_RAIZ/bashgames.sh" --permitir-root sistemas 13
 prueba "aventura inexistente" 2 bash "$GB_RAIZ/bashgames.sh" --permitir-root aventura 4
 prueba "menú: abre y sale" 0 bash "$GB_RAIZ/bashgames.sh" < <(echo 0)
 

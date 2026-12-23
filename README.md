@@ -21,9 +21,9 @@ Muévete con las flechas y Enter, o escribe el número. `q` vuelve atrás.
 | **Aprender** | Primeros pasos | `inicio [N]` | 10 niveles guiados para empezar desde cero |
 | | Misiones | `misiones [N]` | 28 retos: grep, awk, sed, find, procesos, tar, scripts, redes y API... |
 | | Permisos especiales | `permisos [N]` | 8 misiones de SUID, SGID, sticky bit y umask |
-| | Administrar sistemas | `sistemas [N]` | 8 misiones: cuentas, cron, systemd, registros, sudo, logrotate y discos |
+| | Administrar sistemas | `sistemas [N]` | 12 misiones: cuentas, grupos, cron, systemd, registros, sudo, logrotate, discos, nginx y memoria |
 | | SSH y cortafuegos | `seguridad [N]` | 8 misiones: claves, authorized_keys, config, known_hosts, sshd, intrusos e iptables |
-| | Git | `git [N]` | 8 misiones: ramas, conflictos, reflog, revert, bisect, stash... |
+| | Git | `git [N]` | 12 misiones: ramas, conflictos, reflog, revert, bisect, stash, push, pull, rebase... |
 | | Docker | `docker [N]` | 8 misiones: contenedores, imágenes, volúmenes, redes y seguridad |
 | | Taller | `taller [N]` | 8 scripts con errores clásicos que tienes que arreglar |
 | **Jugar** | Modo historia | `historia` | Una campaña de 8 capítulos que une todos los juegos y se va desbloqueando |
@@ -105,7 +105,7 @@ El ejemplo explica cada parte. Las misiones de Git, Docker, sistemas, seguridad 
 
 ### Requisitos
 
-Linux o WSL con Bash 4 o superior y las herramientas habituales. Las misiones de Git necesitan `git`. Tres de las de SSH, `openssh-client`. Las de Docker, el servicio en marcha y que tu usuario pueda usarlo; la primera vez descargan la imagen `alpine` (unos 4 MB), que se queda instalada. Las de red (23 a 27) y *El faro apagado* necesitan `python3`, `curl` y `ss` o `lsof`; usan servidores que solo escuchan en tu equipo. En macOS harían falta un Bash más reciente y GNU coreutils; no está probado.
+Linux o WSL con Bash 4 o superior y las herramientas habituales. Las misiones de Git necesitan `git`. Tres de las de SSH, `openssh-client`. Las de Docker, el servicio en marcha y que tu usuario pueda usarlo; la primera vez descargan la imagen `alpine` (unos 4 MB), que se queda instalada. Las de red (23 a 27) y *El faro apagado* necesitan `python3`, `curl` y `ss` o `lsof`; usan servidores que solo escuchan en tu equipo. En macOS hacen falta un Bash más reciente y las herramientas GNU: `brew install bash coreutils findutils gawk gnu-sed gnu-tar grep`, con sus carpetas `gnubin` al principio del `PATH`.
 
 El progreso y tus misiones se guardan en `~/.local/share/bashgames/`. Si jugabas cuando se llamaba gamebash, tu progreso se copia solo la primera vez.
 
