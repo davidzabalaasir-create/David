@@ -16,3 +16,10 @@ en_repo() {
 }
 contenido() { git show "$1" 2> /dev/null; } # REVISIÓN:ARCHIVO
 contiene() { git merge-base --is-ancestor "$1" main 2> /dev/null; } # ¿está en la historia de main?
+# Repositorio remoto en servidor.git. Deja la ruta en SERVIDOR y entra en una copia
+# de trabajo que el jugador no ve, para preparar la historia.
+crear_servidor() {
+  SERVIDOR=$PWD/servidor.git
+  git init -q --bare "$SERVIDOR" && rm -rf "$GB_ESTADO/copia" && mkdir "$GB_ESTADO/copia" &&
+    cd "$GB_ESTADO/copia" && git init -q
+}

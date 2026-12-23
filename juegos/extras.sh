@@ -122,6 +122,10 @@ calcular_logros() {
     $((sistemas == TOTAL_SISTEMAS)) $((docker == TOTAL_DOCKER)) $(($(leer_punto historia) > 0))
     $(($(leer_punto certificado) > 0)) $((seguridad == TOTAL_SEGURIDAD))
     $(($(leer_punto aventura3) > 0)) $(($(leer_punto reto.hechos) >= 7)) $(($(leer_punto fallos.superados) >= 10)))
+  # Un logro conseguido no se pierde aunque después se añadan niveles.
+  for n in "${!CUMPLIDOS[@]}"; do
+    if (($(leer_punto "logro.$n") > 0)); then CUMPLIDOS[n]=1; fi
+  done
 }
 
 # Deja en REPLY cuántos hay cumplidos (después de calcular_logros).

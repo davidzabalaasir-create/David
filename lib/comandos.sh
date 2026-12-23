@@ -87,7 +87,7 @@ declare -A GLOSARIO=(
   # Git
   ['git init']='convierte la carpeta en un repositorio'
   ['git add']='elige qué cambios irán en el próximo commit. Con un punto, todos'
-  ['git commit']='guarda los cambios elegidos. -m: mensaje · -a: incluye lo ya seguido'
+  ['git commit']='guarda los cambios elegidos. -m: mensaje · -a: incluye lo ya seguido · --amend: rehace el último'
   ['git log']='muestra la historia. --oneline: una línea por commit · --grep: busca en los mensajes'
   ['git status']='muestra qué ha cambiado y en qué rama estás'
   ['git switch']='cambia de rama. -c: la crea antes'
@@ -100,6 +100,9 @@ declare -A GLOSARIO=(
   ['git bisect']='busca por mitades el commit que rompió algo. run: lo hace solo con un script'
   ['git rev-parse']='da el hash completo de un commit o una rama'
   ['git stash']='aparta los cambios sin commit. pop: los recupera'
+  ['git clone']='descarga un repositorio entero, con su historia'
+  ['git push']='envía tus commits al servidor'
+  ['git pull']='trae los commits del servidor y los une a los tuyos. --rebase: pone los tuyos detrás'
   # Docker
   ['docker run']='crea y arranca un contenedor. --name: nombre · -d: en segundo plano · --rm: lo borra al acabar'
   ['docker ps']='lista los contenedores en marcha. -a: también los parados'
