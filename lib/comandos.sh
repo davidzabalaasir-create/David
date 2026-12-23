@@ -114,6 +114,7 @@ declare -A GLOSARIO=(
   ['docker images']='lista las imágenes que tienes'
   ['docker inspect']='muestra toda la configuración de un contenedor o una imagen'
   ['docker volume']='gestiona volúmenes, los datos que sobreviven al contenedor. create · ls · rm'
+  ['docker compose']='maneja los contenedores descritos en compose.yaml. up -d · ps -a · logs · config · down'
   ['docker network']='gestiona redes entre contenedores. create · connect · ls'
   # Símbolos
   ['|']='pasa la salida de un comando al siguiente'

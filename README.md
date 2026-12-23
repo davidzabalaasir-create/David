@@ -24,15 +24,16 @@ Muévete con las flechas y Enter, o escribe el número. `q` vuelve atrás.
 | | Administrar sistemas | `sistemas [N]` | 12 misiones: cuentas, grupos, cron, systemd, registros, sudo, logrotate, discos, nginx y memoria |
 | | SSH y cortafuegos | `seguridad [N]` | 8 misiones: claves, authorized_keys, config, known_hosts, sshd, intrusos e iptables |
 | | Git | `git [N]` | 12 misiones: ramas, conflictos, reflog, revert, bisect, stash, push, pull, rebase... |
-| | Docker | `docker [N]` | 8 misiones: contenedores, imágenes, volúmenes, redes y seguridad |
+| | Docker | `docker [N]` | 12 misiones: contenedores, imágenes, volúmenes, redes, seguridad y Docker Compose |
 | | Taller | `taller [N]` | 8 scripts con errores clásicos que tienes que arreglar |
 | **Jugar** | Modo historia | `historia` | Una campaña de 8 capítulos que une todos los juegos y se va desbloqueando |
-| | Quiz | `quiz` | 10 preguntas de un banco de 130, con repaso espaciado |
-| | Contrarreloj | `contrarreloj` | 8 retos de una línea de un banco de 40, 45 segundos cada uno |
+| | Quiz | `quiz` | 10 preguntas de un banco de 145, con repaso espaciado |
+| | Contrarreloj | `contrarreloj` | 8 retos de una línea de un banco de 48, 45 segundos cada uno |
 | | El servidor fantasma | `aventura 1` | 10 capítulos de investigación, con guardado |
 | | El faro apagado | `aventura 2` | 6 capítulos de redes y scripts, con guardado |
 | | La puerta trasera | `aventura 3` | 8 capítulos: investiga un ataque por SSH y ciérralo |
 | | Reto del día | `reto` | 3 preguntas y 2 retos, iguales para todos, con un resultado para compartir |
+| | Simulacro de avería | `averia` | Una tienda que no arranca, con 9 causas posibles y 10 minutos para dar con ella |
 | | Duelo | `duelo` | Dos personas por turnos, con los mismos retos |
 | **Progreso** | Sesión diaria | `diario` | 5 preguntas y 3 retos, para jugar un rato cada día |
 | | Repaso de fallos | `fallos` | Lo que has fallado, hasta que lo domines, y los niveles que superaste con pistas |
@@ -105,7 +106,7 @@ El ejemplo explica cada parte. Las misiones de Git, Docker, sistemas, seguridad 
 
 ### Requisitos
 
-Linux o WSL con Bash 4 o superior y las herramientas habituales. Las misiones de Git necesitan `git`. Tres de las de SSH, `openssh-client`. Las de Docker, el servicio en marcha y que tu usuario pueda usarlo; la primera vez descargan la imagen `alpine` (unos 4 MB), que se queda instalada. Las de red (23 a 27) y *El faro apagado* necesitan `python3`, `curl` y `ss` o `lsof`; usan servidores que solo escuchan en tu equipo. En macOS hacen falta un Bash más reciente y las herramientas GNU: `brew install bash coreutils findutils gawk gnu-sed gnu-tar grep`, con sus carpetas `gnubin` al principio del `PATH`.
+Linux o WSL con Bash 4 o superior y las herramientas habituales. Las misiones de Git necesitan `git`. Tres de las de SSH, `openssh-client`. Las de Docker, el servicio en marcha y que tu usuario pueda usarlo; la primera vez descargan la imagen `alpine` (unos 4 MB), que se queda instalada. Las 9 a 12 usan Docker Compose 2. Las de red (23 a 27) y *El faro apagado* necesitan `python3`, `curl` y `ss` o `lsof`; usan servidores que solo escuchan en tu equipo. En macOS hacen falta un Bash más reciente y las herramientas GNU: `brew install bash coreutils findutils gawk gnu-sed gnu-tar grep`, con sus carpetas `gnubin` al principio del `PATH`.
 
 El progreso y tus misiones se guardan en `~/.local/share/bashgames/`. Si jugabas cuando se llamaba gamebash, tu progreso se copia solo la primera vez.
 

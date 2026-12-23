@@ -171,6 +171,10 @@ jugar_nivel_sistemas() {
 }
 jugar_nivel_docker() {
   preparar_docker || return 1
+  if (($1 >= 9)) && ! docker compose version > /dev/null 2>&1; then
+    mal "Esta misión necesita Docker Compose 2 (paquete docker-compose-plugin). Instálalo y vuelve."
+    return 1
+  fi
   jugar_archivo "${D_ARCHIVOS[$1]}" completar_nivel "docker.$1"
 }
 jugar_nivel_seguridad() {

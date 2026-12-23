@@ -134,6 +134,21 @@ PREGUNTAS=(
 'En iptables, ¿qué regla se aplica si varias coinciden con un paquete?' 'La primera que lo acepta o lo descarta' 'La última' 'La más concreta' 'Todas a la vez' 'Por eso las excepciones van antes que las reglas generales.'
 'En un cortafuegos, ¿qué diferencia hay entre DROP y REJECT?' 'DROP descarta en silencio; REJECT responde que no' 'REJECT descarta en silencio; DROP responde que no' 'DROP solo vale para TCP' 'Ninguna' 'Con DROP, quien llama se queda esperando hasta agotar el tiempo.'
 '¿Qué direcciones abarca 10.0.0.0/24?' 'De 10.0.0.0 a 10.0.0.255' 'De 10.0.0.0 a 10.0.0.24' 'De 10.0.0.0 a 10.255.255.255' 'De 10.0.0.0 a 10.0.255.255' '/24 fija los 24 primeros bits: los tres primeros números.'
+'En nginx, ¿qué hace proxy_pass?' 'Pasa la petición a otro servidor' 'Guarda la respuesta en caché' 'Pide usuario y contraseña' 'Redirige al visitante a otra dirección' 'El visitante no lo nota: con una redirección sí vería cambiar la dirección.'
+'¿Qué haces antes de aplicar un cambio en nginx?' 'nginx -t, para revisar la configuración' 'Reiniciar el equipo' 'Borrar los registros' 'nginx -s stop, para pararlo antes' 'Si está bien, systemctl reload nginx lo aplica sin cortar a nadie.'
+'nginx tiene "location /img/ { root /srv/web; }". ¿Qué archivo sirve para /img/a.png?' '/srv/web/img/a.png' '/srv/web/a.png' '/img/a.png' '/srv/web/root/a.png' 'root añade la ruta entera. Con alias se sustituiría la parte de /img/.'
+'nginx responde "502 Bad Gateway". ¿Qué suele pasar?' 'La aplicación que hay detrás no responde' 'El archivo pedido no existe' 'Falta la contraseña' 'El disco del visitante está lleno' 'nginx funciona, pero no puede hablar con lo que indica proxy_pass.'
+'En un temporizador de systemd, ¿qué hace Persistent=true?' 'Lanza al encender lo que tocaba con el equipo apagado' 'Repite la tarea sin parar' 'Reinicia el servicio si falla' 'Guarda la salida de la tarea' 'cron, en cambio, se salta esa ejecución.'
+'¿Qué servicio lanza copia.timer si no se indica otro?' 'copia.service' 'timers.target' 'cron.service' 'Todos los que se llamen copia' 'Se puede cambiar con Unit= en la sección [Timer].'
+'¿Qué comando dice cuándo se lanzará cada temporizador de systemd?' 'systemctl list-timers' 'crontab -l' 'systemctl --failed' 'timedatectl' 'Muestra la próxima vez, la última y el servicio que lanza.'
+'¿Qué hace el OOM killer de Linux?' 'Mata un proceso cuando no queda memoria' 'Libera espacio en el disco' 'Cierra los procesos sin usar' 'Limita la CPU de cada proceso' 'Queda escrito en dmesg o en journalctl -k.'
+'Un proceso tiene mucha VSZ y poca RSS. ¿Cuánta memoria ocupa de verdad?' 'La que dice RSS' 'La que dice VSZ' 'La suma de las dos' 'La diferencia entre las dos' 'VSZ cuenta también lo reservado que nunca se ha usado.'
+'En free -h, ¿qué columna dice cuánta memoria pueden usar programas nuevos?' 'available' 'free' 'shared' 'buff/cache' 'free es menor: no cuenta la caché, que Linux suelta cuando hace falta.'
+'¿Qué hace git rebase main desde tu rama?' 'Vuelve a aplicar tus commits sobre lo último de main' 'Borra main y pone tu rama' 'Crea un commit que une las dos ramas' 'Descarta tus commits' 'La historia queda recta, pero tus commits cambian de hash.'
+'¿Cuándo conviene NO usar git rebase ni git commit --amend?' 'Con commits que ya has compartido' 'Con commits de hoy' 'Si la rama tiene más de un commit' 'Si no hay conexión' 'Cambian los hashes, y quien ya los tenía se encuentra con dos historias.'
+'git push dice "rejected (fetch first)". ¿Qué haces?' 'git pull, y después git push' 'git push --force' 'git init' 'Borrar la carpeta y empezar de nuevo' 'Alguien ha enviado antes que tú. Con --force borrarías su trabajo.'
+'En Docker Compose, ¿qué espera depends_on con "condition: service_healthy"?' 'A que el otro servicio pase su healthcheck' 'A que el otro servicio termine' 'A que se descargue la imagen' 'A que el contenedor arranque' 'Sin condition solo espera a que arranque, que no es lo mismo que estar listo.'
+'¿Qué añade -v a "docker compose down"?' 'Borra también los volúmenes' 'Muestra más detalles' 'Conserva los volúmenes' 'Comprueba la versión' 'Es decir, los datos. Sin -v se conservan.'
 )
 PREGUNTAS_POR_PARTIDA=10
 

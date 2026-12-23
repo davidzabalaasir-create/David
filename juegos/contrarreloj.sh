@@ -43,6 +43,14 @@ RETOS=(
 'Muestra el puerto (opción Port) de sshd_config (solo el número).' "awk '\$1 == \"Port\" {print \$2}' sshd_config"
 'Muestra los puertos que siguen a --dport en reglas.txt (solo los números).' "grep -oE 'dport [0-9]+' reglas.txt | cut -d' ' -f2"
 'Cuenta las reglas de reglas.txt que terminan en DROP (solo el número).' "grep -c 'DROP\$' reglas.txt"
+'Muestra el dominio (server_name) de nginx.conf, sin el punto y coma.' "awk '\$1 == \"server_name\" {print \$2}' nginx.conf | tr -d ';'"
+'Muestra las rutas de los bloques location de nginx.conf (solo la ruta).' "awk '\$1 == \"location\" {print \$2}' nginx.conf"
+'Muestra el valor de OnCalendar de copia.timer (todo lo que va tras el =).' "sed -n 's/^OnCalendar=//p' copia.timer"
+'Muestra los nombres de las secciones de copia.timer, sin los corchetes.' "grep '^\[' copia.timer | tr -d '[]'"
+'Muestra los programas que mató el núcleo en nucleo.txt (lo que va entre paréntesis en las líneas "Killed process").' "grep 'Killed process' nucleo.txt | sed 's/.*(\(.*\)).*/\1/'"
+'Cuenta cuántas veces se quedó sin memoria el equipo ("Out of memory") en nucleo.txt (solo el número).' "grep -c 'Out of memory' nucleo.txt"
+'Muestra las imágenes de compose.yaml (lo que va tras image:), sin repetir y en orden alfabético.' "awk '\$1 == \"image:\" {print \$2}' compose.yaml | sort -u"
+'Muestra los autores de historia.txt (2.º campo, separado por "|") con el número de commits delante, de más a menos.' "cut -d'|' -f2 historia.txt | sort | uniq -c | sort -rn"
 )
 RETOS_POR_PARTIDA=8
 SEGUNDOS_POR_RETO=45
@@ -74,6 +82,16 @@ preparar_contrarreloj() {
   printf '%s\n' '#Port 22' 'Port 2222' 'PermitRootLogin no' 'PasswordAuthentication no' > sshd_config
   printf '%s\n' '-A INPUT -i lo -j ACCEPT' '-A INPUT -s 10.0.0.9 -j DROP' '-A INPUT -p tcp --dport 22 -j ACCEPT' \
     '-A INPUT -p tcp --dport 80 -j ACCEPT' '-A INPUT -p tcp --dport 443 -j ACCEPT' '-A INPUT -j DROP' > reglas.txt
+  printf '%s\n' 'server {' '  listen 80;' '  server_name tienda.example;' '  location / {' '    proxy_pass http://127.0.0.1:3000;' \
+    '  }' '  location /img/ {' '    root /srv/tienda;' '  }' '}' > nginx.conf
+  printf '%s\n' '[Unit]' 'Description=Copia diaria' '' '[Timer]' 'OnCalendar=*-*-* 03:30:00' 'Persistent=true' '' \
+    '[Install]' 'WantedBy=timers.target' > copia.timer
+  printf '%s\n' '[100.1] eth0: link up' '[140.2] web invoked oom-killer: order=0' '[140.3] Out of memory: Killed process 812 (informes) anon-rss:700kB' \
+    '[155.0] usb 1-1: new device' '[190.7] Out of memory: Killed process 955 (buscador) anon-rss:640kB' > nucleo.txt
+  printf '%s\n' 'services:' '  web:' '    image: nginx' '    ports:' '      - "80:80"' '  api:' '    image: node' '  tareas:' \
+    '    image: node' '  db:' '    image: postgres' > compose.yaml
+  printf '%s\n' 'a1f3|eva|Corrige el pago' 'b2c4|ana|Añade el buscador' 'c9d1|eva|Mejora el inicio' 'd7e2|luis|Traduce la ayuda' \
+    'e5a8|eva|Actualiza el logo' 'f0b6|ana|Quita un aviso' > historia.txt
   mkdir -p etc/nginx/sitios etc/ssh
   touch etc/red.conf etc/nginx/nginx.conf etc/nginx/sitios/web.conf etc/ssh/clave.pub etc/hosts
 }
