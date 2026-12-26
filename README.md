@@ -121,3 +121,7 @@ bash tests/contenedor.sh
 ```
 
 GitHub las ejecuta con cada cambio, en Linux y en macOS (`.github/workflows/pruebas.yml`).
+
+### Licencia
+
+© 2026 David Zabala. Publicado bajo licencia [MIT](LICENSE).
