@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: bash tests/test.sh
       - run: bash tests/instalar.sh
       - run: bash tests/ui.sh
@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: docker pull alpine
       - run: bash tests/docker.sh
       - run: bash tests/contenedor.sh
@@ -31,14 +31,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: shellcheck -x -S warning bashgames.sh instalar.sh jugar-en-docker.sh lib/*.sh lib/*.bash juegos/*.sh paquetes/*/*.sh tests/*.sh
 
   macos:
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: brew install bash coreutils findutils gawk gnu-sed gnu-tar grep
       - name: Usa las herramientas GNU
         run: |
