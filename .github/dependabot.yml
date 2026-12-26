@@ -1,0 +1,12 @@
+# Dependabot: un PR al mes con todas las actualizaciones juntas.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      acciones:
+        patterns: ["*"]
+    commit-message:
+      prefix: "ci"
