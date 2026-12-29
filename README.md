@@ -6,8 +6,8 @@ Mini juegos para aprender Linux en una terminal de verdad: desde cero hasta nive
 
 ![Una partida: del puerto a resolver un conflicto de Git y subir de rango](docs/demo.gif)
 
-1. [Descarga el ZIP](https://github.com/davidzabalaasir-create/bashgames/archive/refs/heads/main.zip) y descomprímelo.
-2. Abre una terminal en esa carpeta.
+1. [Descarga el ZIP](https://github.com/davidzabalaasir-create/bashgames/releases/latest/download/bashgames.zip) y descomprímelo.
+2. Abre una terminal en la carpeta `bashgames`.
 3. Arranca el juego:
 
 ```bash
