@@ -4,7 +4,7 @@
 
 Mini juegos para aprender Linux en una terminal de verdad: desde cero hasta nivel avanzado.
 
-![Portada, misión, ajustes y final de partida](docs/captura.png)
+![Una partida: del puerto a resolver un conflicto de Git y subir de rango](docs/demo.gif)
 
 1. [Descarga el ZIP](https://github.com/davidzabalaasir-create/david/archive/refs/heads/main.zip) y descomprímelo.
 2. Abre una terminal en esa carpeta.
@@ -54,6 +54,8 @@ La portada es el puerto donde transcurre la historia, y cambia contigo: cada niv
 Durante una partida, el prompt es tu marcador: qué juegas, las estrellas que conservas, el tiempo que llevas y el código de error si falla la última orden. Al superar un nivel ves tu mejor tiempo, y al subir de rango, Elvira te lo hace saber.
 
 Si prefieres una pantalla quieta, quita las animaciones en `ajustes` o arranca con `GB_SIN_ANIMACIONES=1`. Con `NO_COLOR=1` no hay colores. Los temas Fósforo, Ámbar y Neón están pensados para fondos oscuros.
+
+![Portada, misión, ajustes y final de partida](docs/captura.png)
 
 ### Jugar en Docker (lo más seguro)
 
