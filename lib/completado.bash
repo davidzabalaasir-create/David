@@ -4,7 +4,7 @@ _bashgames() {
   local actual=${COMP_WORDS[COMP_CWORD]} opciones='' f
   COMPREPLY=()
   if ((COMP_CWORD == 1)); then
-    opciones='inicio misiones permisos sistemas seguridad git docker taller historia quiz contrarreloj aventura averia duelo reto diario fallos examen puntos certificado chuleta comandos mias --help'
+    opciones='inicio misiones permisos sistemas seguridad git docker taller historia quiz contrarreloj aventura averia duelo reto diario fallos examen puntos certificado chuleta comandos ajustes mias --help'
   elif ((COMP_CWORD == 2)); then
     case ${COMP_WORDS[1]} in
       inicio) opciones=$(printf '%s ' {1..10}) ;;

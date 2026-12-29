@@ -1,7 +1,35 @@
 # shellcheck shell=bash
 # Configuración del Bash que se abre dentro de una partida.
 unset HISTFILE
-PS1='\[\e[1;36m\]bashgames\[\e[0m\]:\[\e[1;34m\]\w\[\e[0m\]\$ '
+
+# El marcador: qué juegas, las estrellas que te quedan, el tiempo y si falló la última orden.
+IFS='|' read -r _C _A _Y _R _G _N _F <<< "$GB_COLORES"
+IFS='|' read -r _S1 _S2 _ES _SE _MAL _P <<< "$GB_SIMBOLOS"
+_marcador() {
+  local cod=$? pistas=0 puntos s t linea
+  s="\[$_G\] $_P \[$_F\]"
+  linea="\[$_N$_C\]$GB_ETIQUETA\[$_F\]"
+  if [[ $GB_JUEGO == aventura* ]]; then
+    if [[ -f $GB_ESTADO/capitulo ]]; then read -r t < "$GB_ESTADO/capitulo"; linea+=" $t"; fi
+  elif [[ -z ${GB_EXAMEN:-} ]]; then
+    if [[ -f $GB_ESTADO/pistas ]]; then read -r pistas < "$GB_ESTADO/pistas"; fi
+    puntos=$((100 - 20 * pistas))
+    if ((puntos >= 100)); then t=$_ES$_ES$_ES; elif ((puntos >= 80)); then t=$_ES$_ES$_SE; else t=$_ES$_SE$_SE; fi
+    linea+="$s\[$_Y\]$t\[$_F\] $puntos"
+  fi
+  if [[ -n ${GB_LIMITE:-} ]]; then
+    t=$((GB_LIMITE - $(date +%s)))
+    if ((t < 0)); then t=0; fi
+    printf -v t 'quedan %d:%02d' $((t / 60)) $((t % 60))
+  else
+    printf -v t '%d:%02d' $((SECONDS / 60)) $((SECONDS % 60))
+  fi
+  linea+="$s$t"
+  if ((cod)); then linea+="$s\[$_R\]$_MAL código $cod\[$_F\]"; fi
+  PS1="\n\[$_C\]$_S1\[$_F\] $linea\n\[$_C\]$_S2\[$_F\] \[$_N$_A\]\w\[$_F\]\\$ "
+}
+unset PROMPT_COMMAND
+PROMPT_COMMAND=_marcador
 ls --color=auto / > /dev/null 2>&1 && alias ls='ls --color=auto'
 
 # Cada orden corre en otro proceso; el código 10 significa "partida terminada".

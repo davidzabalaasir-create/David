@@ -25,10 +25,15 @@ restaurar_terminal() {
   TERMINAL_PREVIA=''
 }
 
-# leer_tecla: deja en TECLA un carácter, o arriba, abajo, pagina+, pagina-, inicio, fin, enter, esc.
+# Con M_ANIMAR (una función), se la llama cada medio segundo mientras no se pulsa nada.
+# leer_tecla: deja en TECLA un carácter, tiempo, o arriba, abajo, pagina+, pagina-, inicio, fin, enter, esc.
 leer_tecla() {
-  local resto c
-  IFS= read -r -s -n 1 TECLA || return 1
+  local resto c espera=()
+  if [[ -n ${M_ANIMAR:-} ]]; then espera=(-t 0.5); fi
+  IFS= read -r -s -n 1 "${espera[@]}" TECLA || {
+    if (($? > 128)) && [[ -n ${M_ANIMAR:-} ]]; then TECLA=tiempo; return 0; fi
+    return 1
+  }
   case $TECLA in
     '') TECLA=enter ;;
     $'\x04') return 1 ;;
@@ -115,6 +120,11 @@ elegir() {
   pintar_menu
   while true; do
     if ! leer_tecla; then restaurar_terminal; echo; return 1; fi
+    if [[ $TECLA == tiempo ]]; then
+      if "$M_ANIMAR"; then continue; fi
+      ELEGIDA=redibujar
+      break
+    fi
     M_AVISO=''
     case $TECLA in
       arriba | abajo | pagina- | pagina+ | inicio | fin) escrito='' ;;&

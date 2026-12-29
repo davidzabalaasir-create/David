@@ -154,6 +154,16 @@ prueba "repaso de misión: conserva el récord" 0 test "$(leer_punto mision.5)" 
 rm -rf "$GB_DATOS"
 GB_HOY=101
 
+# Tiempos: se guarda el mejor.
+INICIO_PARTIDA=$((SECONDS - 90)); anotar_tiempo mision.5
+prueba "tiempo: el primero" 0 test "$NOTA_TIEMPO" = 'Tiempo: 1:30'
+INICIO_PARTIDA=$((SECONDS - 200)); anotar_tiempo mision.5
+prueba "tiempo: uno peor no lo cambia" 0 test "$(leer_punto mision.5.tiempo)" = 90
+INICIO_PARTIDA=$((SECONDS - 60)); anotar_tiempo mision.5
+prueba "tiempo: uno mejor se anuncia" 0 grep -q 'Mejor tiempo! Antes: 1:30' <(echo "$NOTA_TIEMPO")
+prueba "tiempo: con horas" 0 test "$(formatear_tiempo 3725; echo "$REPLY")" = 1:02:05
+rm -rf "$GB_DATOS"
+
 # Racha: sube en días seguidos y se pierde al saltarse uno.
 anotar_racha; anotar_racha
 prueba "racha: un día" 0 test "$(leer_racha)" = 1
@@ -627,6 +637,8 @@ guardar_max quiz 70
 prueba "mejora el récord" 0 test "$(leer_punto quiz) $(leer_punto mision.1)" = '70 80'
 echo 'aventura $(touch /tmp/no)' >> "$GB_DATOS/puntos"
 prueba "ignora valores corruptos" 0 test "$(leer_punto aventura)" = 0
+# El programa guarda en XDG_DATA_HOME: así las pruebas no tocan tu progreso.
+export XDG_DATA_HOME=$TMPDIR/programa
 prueba "--help" 0 bash "$GB_RAIZ/bashgames.sh" --help
 prueba "juego desconocido" 2 bash "$GB_RAIZ/bashgames.sh" ajedrez
 prueba "chuleta" 0 bash "$GB_RAIZ/bashgames.sh" chuleta
@@ -640,6 +652,17 @@ prueba "permisos inexistente" 2 bash "$GB_RAIZ/bashgames.sh" --permitir-root per
 prueba "seguridad inexistente" 2 bash "$GB_RAIZ/bashgames.sh" --permitir-root seguridad 9
 prueba "sistemas inexistente" 2 bash "$GB_RAIZ/bashgames.sh" --permitir-root sistemas 13
 prueba "aventura inexistente" 2 bash "$GB_RAIZ/bashgames.sh" --permitir-root aventura 4
+prueba "ajustes: cambia el tema" 0 bash "$GB_RAIZ/bashgames.sh" ajustes < <(printf '2\n0\n')
+prueba "ajustes: lo guarda" 0 grep -qx "ajuste.tema 1" "$XDG_DATA_HOME/bashgames/puntos"
+# Ascensos: se cargan las funciones del programa sin abrir el menú.
+eval "$(sed -n "/^RANGOS=/,/^# La cabecera del inicio/p" "$GB_RAIZ/bashgames.sh")"
+calcular_rango() { PUNTOS_TOTALES=$TOTAL_PRUEBA DESDE=300 RANGO=Explorador; if ((TOTAL_PRUEBA < 300)); then DESDE=0 RANGO=Aprendiz; fi; }
+TOTAL_PRUEBA=100; guardar rango.visto 0; registrar_rango
+prueba "ascenso: nada si no cambia el rango" 0 test -z "$(anunciar_ascenso)"
+TOTAL_PRUEBA=300; anunciar_ascenso > "$TMPDIR/ascenso"
+prueba "ascenso: se anuncia" 0 grep -q '¡Ascenso! Explorador' "$TMPDIR/ascenso"
+prueba "ascenso: solo una vez" 0 test -z "$(anunciar_ascenso)"
+prueba "ascenso: una frase por rango" 0 test "${#ELOGIOS[@]}" = "${#RANGOS[@]}"
 prueba "menú: abre y sale" 0 bash "$GB_RAIZ/bashgames.sh" < <(echo 0)
 
 # Progreso del nombre anterior (gamebash): se copia una vez y no se toca.

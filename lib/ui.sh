@@ -9,20 +9,25 @@ if [[ -z ${LC_ALL:-} && $CODIFICACION != UTF-8 ]] && locale -a 2> /dev/null | gr
 fi
 
 # Los tonos son los del tema de la terminal: así se leen con fondo claro u oscuro.
-if [[ -t 1 && -z ${NO_COLOR:-} ]]; then
-  ROJO=$'\e[31m' VERDE=$'\e[32m' AMARILLO=$'\e[33m' AZUL=$'\e[34m' MAGENTA=$'\e[35m' CIAN=$'\e[36m'
-  GRIS=$'\e[90m' NEGRITA=$'\e[1m' FIN=$'\e[0m'
-else
-  ROJO='' VERDE='' AMARILLO='' AZUL='' MAGENTA='' CIAN='' GRIS='' NEGRITA='' FIN=''
-fi
+colores_base() {
+  if [[ -t 1 && -z ${NO_COLOR:-} ]]; then
+    ROJO=$'\e[31m' VERDE=$'\e[32m' AMARILLO=$'\e[33m' AZUL=$'\e[34m' MAGENTA=$'\e[35m' CIAN=$'\e[36m'
+    GRIS=$'\e[90m' NEGRITA=$'\e[1m' FIN=$'\e[0m'
+  else
+    ROJO='' VERDE='' AMARILLO='' AZUL='' MAGENTA='' CIAN='' GRIS='' NEGRITA='' FIN=''
+  fi
+}
+colores_base
 
 usar_adornos() { # si|no
   if [[ $1 == si ]]; then
     M_ESQ=(╔ ╗ ╚ ╝) M_HOR=═ M_VER=║ LLENO=█ VACIO=░ SI=✔ NO=✘ HUECO=· ESTRELLA=★ SIN_ESTRELLA=☆ BLOQUE_SI=🟩 BLOQUE_NO=🟥
     INSIGNIA=('▓▒░ ' ' ░▒▓') FLECHAS='↑↓' SIGUE=→ TOCA=↻
+    VENTANA=■ MURO=█ TEJADO=▄ LAMPARA=● RAYO_IZQ='░░▒▒▓▓▓' RAYO_DER='▓▓▓▒▒░░'
   else
     M_ESQ=(+ + + +) M_HOR='-' M_VER='|' LLENO='#' VACIO='.' SI='+' NO='x' HUECO='.' ESTRELLA='*' SIN_ESTRELLA='-' BLOQUE_SI='#' BLOQUE_NO='.'
     INSIGNIA=('== ' ' ==') FLECHAS='Flechas:' SIGUE='->' TOCA='(!)'
+    VENTANA='o' MURO='|' TEJADO=_ LAMPARA='O' RAYO_IZQ='--=====' RAYO_DER='=====--'
   fi
 }
 if [[ $CODIFICACION == UTF-8 ]]; then usar_adornos si; else usar_adornos no; fi
@@ -130,17 +135,6 @@ ordenes() {
   echo
 }
 
-logo() {
-  printf '%s%s' "$NEGRITA" "$CIAN"
-  cat <<'FIN_LOGO'
-   ___          _     ___
-  | _ ) __ _ __| |_  / __|__ _ _ __  ___ ___
-  | _ \/ _` (_-< ' \| (_ / _` | '  \/ -_|_-<
-  |___/\__,_/__/_||_|\___\__,_|_|_|_\___/__/
-FIN_LOGO
-  printf '%s  %sAprende Linux jugando en una terminal de verdad%s\n\n' "$FIN" "$GRIS" "$FIN"
-}
-
 # barra HECHO TOTAL [ANCHO]
 barra() {
   local ancho=${3:-12} lleno a b
@@ -192,7 +186,9 @@ pantalla_nivel() {
   local nota=''
   if (($3 > 0 && $2 > $3)); then nota="¡Nuevo récord! Antes: $3"; elif (($3 > 0)); then nota="Tu récord: $3"; fi
   echo
-  COLOR_MARCO=$VERDE marco "$NEGRITA$VERDE$1 +$2$FIN"$'\t'"$AMARILLO$(estrellas "$2")$FIN" "$4"$'\t'"$GRIS$nota$FIN"
+  destello
+  COLOR_MARCO=$VERDE marco "$NEGRITA$VERDE$1 +$2$FIN"$'\t'"$AMARILLO$(estrellas "$2")$FIN" "$4"$'\t'"$GRIS$nota$FIN" \
+    ${NOTA_TIEMPO:+"$NOTA_TIEMPO"}
   seccion 'Una solución'
   printf '%s\n' "$5" | sed 's/^/    /'
   seccion 'Idea clave'
@@ -207,6 +203,7 @@ pantalla_final() {
     if (($2 > $4)); then nota="$NEGRITA$VERDE¡Nuevo récord!$FIN"; else nota="${GRIS}Récord: $4$FIN"; fi
   fi
   echo
+  destello
   COLOR_MARCO=$AMARILLO marco "$NEGRITA$1: $2/$3$FIN"$'\t'"$AMARILLO$(pintar_estrellas "$n")$FIN" \
     "$(barra "$2" "$3" 30)"$'\t'"$nota" ${5:+"$5"}
 }

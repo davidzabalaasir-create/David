@@ -51,6 +51,9 @@ hoy() {
   echo $(((s + ${z:0:1}1 * (10#${z:1:2} * 3600 + 10#${z:3:2} * 60)) / 86400))
 }
 
+# shellcheck source=lib/inmersion.sh
+source "$GB_RAIZ/lib/inmersion.sh"
+
 # Racha: días seguidos completando algo.
 anotar_racha() {
   local dia ultimo
@@ -73,6 +76,7 @@ leer_racha() {
 
 crear_partida() {
   terminar_partida
+  INICIO_PARTIDA=$SECONDS NOTA_TIEMPO=''
   GB_TMP=$(mktemp -d "${TMPDIR:-/tmp}/bashgames.XXXXXX") || exit 1
   GB_DIR=$GB_TMP/juego
   GB_ESTADO=$GB_TMP/estado
@@ -129,6 +133,21 @@ terminar_partida() {
   GB_TMP=''
 }
 
+# Lo que necesita el prompt de la partida: qué juegas, los colores y los símbolos.
+preparar_marcador() {
+  case $GB_JUEGO in
+    inicio) GB_ETIQUETA="Primeros pasos $GB_MISION" ;;
+    misiones) GB_ETIQUETA="Misión $GB_MISION" ;;
+    taller) GB_ETIQUETA="Taller $GB_MISION" ;;
+    averia) GB_ETIQUETA='Simulacro de avería' ;;
+    paquete) etiqueta_archivo "$GB_ARCHIVO"; GB_ETIQUETA=$REPLY ;;
+    *) GB_ETIQUETA=Aventura ;;
+  esac
+  GB_COLORES="$CIAN|$AZUL|$AMARILLO|$ROJO|$GRIS|$NEGRITA|$FIN"
+  if [[ $SI == + ]]; then GB_SIMBOLOS='.-|`-|*|-|x|-'; else GB_SIMBOLOS="╭─|╰─|$ESTRELLA|$SIN_ESTRELLA|$NO|$HUECO"; fi
+  export GB_ETIQUETA GB_COLORES GB_SIMBOLOS
+}
+
 # Abre un Bash real en la carpeta de la partida.
 # HOME apunta a esa carpeta para que "cd" y "~" no lleven a tus archivos.
 abrir_shell() {
@@ -136,6 +155,7 @@ abrir_shell() {
   # Las misiones de red hablan con 127.0.0.1: ningún proxy debe intervenir.
   export no_proxy="127.0.0.1,localhost${no_proxy:+,$no_proxy}"
   export NO_PROXY=$no_proxy
+  preparar_marcador
   HOME=$GB_DIR bash --rcfile "$GB_RAIZ/lib/shell.rc" -i
 }
 
@@ -163,6 +183,7 @@ puntos_con_pistas() { echo $((100 - 20 * $(leer_estado pistas))); }
 cerrar_partida() {
   if [[ -n ${GB_EXAMEN:-}${SIN_RECORD:-} ]] || ! declare -F recomendar > /dev/null; then return 0; fi
   anunciar_logros
+  anunciar_ascenso
   # Dentro de una lista de niveles, el siguiente ya aparece marcado.
   if ((!${PAUSAR:-1})); then return 0; fi
   clasificar_preguntas
@@ -195,6 +216,22 @@ toca_repasar() { # CLAVE.N
   (( $(leer_punto "$1") > 0 && $(leer_punto "$1.dia") <= $(hoy) ))
 }
 
+# Guarda el mejor tiempo de un nivel y deja en NOTA_TIEMPO la línea para la pantalla final.
+anotar_tiempo() { # CLAVE.N
+  local t=$((SECONDS - ${INICIO_PARTIDA:-SECONDS})) mejor
+  if ((t < 1)); then t=1; fi
+  mejor=$(leer_punto "$1.tiempo")
+  formatear_tiempo "$t"
+  NOTA_TIEMPO="Tiempo: $REPLY"
+  if ((mejor == 0 || t < mejor)); then
+    guardar "$1.tiempo" "$t"
+    if ((mejor > 0)); then formatear_tiempo "$mejor"; NOTA_TIEMPO+=$'\t'"$VERDE¡Mejor tiempo! Antes: $REPLY$FIN"; fi
+  else
+    formatear_tiempo "$mejor"
+    NOTA_TIEMPO+=$'\t'"${GRIS}Tu mejor tiempo: $REPLY$FIN"
+  fi
+}
+
 # Al completar un nivel: guarda los puntos y programa cuándo volver a verlo.
 completar_nivel() { # CLAVE.N PUNTOS
   # Repetirlo antes de tiempo no alarga la espera.
@@ -203,6 +240,7 @@ completar_nivel() { # CLAVE.N PUNTOS
     programar_repaso "$1" $(($2 == 100)) 1
   fi
   guardar_max "$1" "$2"
+  anotar_tiempo "$1"
   anotar_racha
 }
 
@@ -273,7 +311,11 @@ elegir_nivel() {
     agregar 0 'Volver'
     elegir "${siguiente:-0}" 9 || return 0
     if [[ $ELEGIDA == 0 ]]; then return 0; fi
-    if [[ -n $ELEGIDA ]]; then "$fn" "$ELEGIDA"; fi
+    if [[ -n $ELEGIDA ]]; then
+      limpiar
+      avisar_real
+      "$fn" "$ELEGIDA"
+    fi
     pausa
   done
 }

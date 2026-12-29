@@ -4,7 +4,7 @@
 
 Mini juegos para aprender Linux en una terminal de verdad: desde cero hasta nivel avanzado.
 
-![Portada, misión, quiz y final de partida](docs/captura.png)
+![Portada, misión, ajustes y final de partida](docs/captura.png)
 
 1. [Descarga el ZIP](https://github.com/davidzabalaasir-create/david/archive/refs/heads/main.zip) y descomprímelo.
 2. Abre una terminal en esa carpeta.
@@ -42,9 +42,18 @@ Muévete con las flechas y Enter, o escribe el número. `q` vuelve atrás.
 | | Certificado | `certificado [nombre]` | Tu diploma en HTML, para imprimir. Hay que aprobar el examen |
 | | Chuleta | `chuleta [palabra]` | Las soluciones e ideas de lo que ya has resuelto |
 | | Diccionario | `comandos [palabra]` | Qué hace cada comando |
+| | Ajustes | `ajustes` | Cuatro temas de color y animaciones sí o no |
 | **Crear** | Tus misiones | `mias` | Crea, prueba y comparte tus propias misiones |
 
 Cada comando va detrás de `bash bashgames.sh`, por ejemplo `bash bashgames.sh git 3`. En el menú, Enter te lleva al siguiente paso recomendado.
+
+### Punta Negra
+
+La portada es el puerto donde transcurre la historia, y cambia contigo: cada nivel superado acerca la siguiente luz de los edificios, y el faro vuelve a girar al terminar *El faro apagado*. La escena aparece en terminales de al menos 74 columnas y 23 filas.
+
+Durante una partida, el prompt es tu marcador: qué juegas, las estrellas que conservas, el tiempo que llevas y el código de error si falla la última orden. Al superar un nivel ves tu mejor tiempo, y al subir de rango, Elvira te lo hace saber.
+
+Si prefieres una pantalla quieta, quita las animaciones en `ajustes` o arranca con `GB_SIN_ANIMACIONES=1`. Con `NO_COLOR=1` no hay colores. Los temas Fósforo, Ámbar y Neón están pensados para fondos oscuros.
 
 ### Jugar en Docker (lo más seguro)
 
