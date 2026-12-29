@@ -28,7 +28,7 @@ if [[ ! -e $GB_DATOS && -f ${GB_DATOS%/*}/gamebash/puntos ]]; then
     aviso "He copiado tu progreso de gamebash."
 fi
 
-trap 'restaurar_terminal; terminar_partida' EXIT
+trap 'restaurar_terminal; pantalla_completa no; if [[ -t 1 && -n $FIN ]]; then printf "\e[0m"; fi; terminar_partida' EXIT
 trap 'echo; exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
@@ -64,6 +64,7 @@ Tu progreso
   certificado [NOMBRE]  Tu diploma, al aprobar el examen
   chuleta [X]     Apuntes de lo que has resuelto (sobre X)
   comandos [X]    Diccionario de comandos (sobre X)
+  ajustes         Tema de color y animaciones
 
 Crear
   mias            Tus misiones
@@ -78,6 +79,10 @@ FIN_AYUDA
 
 RANGOS=('0 Aprendiz' '300 Explorador' '800 Operador' '1500 Administrador' '2200 Gurú' '3800 Maestro' '5500 Leyenda' '7500 Mito' '9000 Titán')
 RANGO_MAXIMO='rango máximo'
+# Lo que dice Elvira al llegar a cada rango.
+ELOGIOS=('' 'Ya no te pierdes por las carpetas. Buena señal.' 'Te dejo las llaves de la sala de servidores.'
+  'A partir de hoy, las guardias son tuyas.' 'Los nuevos te preguntan a ti antes que a mí.' 'Ya no queda nada que enseñarte. Bueno, casi.'
+  'En el puerto cuentan historias sobre ti.' 'Hay quien dice que no existes.' 'Han puesto tu nombre al servidor.')
 
 # Deja en RANGO, PUNTOS_TOTALES, DESDE y SIGUIENTE_RANGO la situación actual.
 calcular_rango() {
@@ -94,6 +99,32 @@ calcular_rango() {
   for r in "${RANGOS[@]}"; do
     if ((total >= ${r%% *})); then RANGO=${r#* } DESDE=${r%% *}; else SIGUIENTE_RANGO=$r; break; fi
   done
+}
+
+# Apunta el rango con el que se empieza, para saber después si ha subido.
+registrar_rango() {
+  punto rango.visto
+  if ((REPLY > 0)); then return 0; fi
+  numero_rango
+  guardar rango.visto "$REPLY"
+}
+# Deja en REPLY la posición del rango actual, desde 1.
+numero_rango() {
+  local i
+  calcular_rango
+  for i in "${!RANGOS[@]}"; do if [[ ${RANGOS[i]} == "$DESDE $RANGO" ]]; then REPLY=$((i + 1)); return; fi; done
+}
+anunciar_ascenso() {
+  local antes
+  antes=$(leer_punto rango.visto)
+  numero_rango
+  if ((REPLY <= antes)); then return 0; fi
+  guardar rango.visto "$REPLY"
+  if ((antes == 0)); then return 0; fi
+  echo
+  destello
+  COLOR_MARCO=$MAGENTA marco "$NEGRITA${MAGENTA}¡Ascenso! $RANGO$FIN"$'\t'"$GRIS${RANGOS[antes - 1]#* } $SIGUE $RANGO$FIN" \
+    "Elvira: \"${ELOGIOS[REPLY - 1]}\""
 }
 
 # La cabecera del inicio y del progreso: rango, puntos, racha y logros.
@@ -150,6 +181,7 @@ JUEGOS=(
   'progreso|chuleta|Tu chuleta|texto lo que ya has resuelto'
   'progreso|comandos|Diccionario|texto qué hace cada comando'
   'progreso|fallos|Repaso de fallos|fallos'
+  'progreso|ajustes|Ajustes|texto tema de color y animaciones'
   'crear|mias|Tus misiones|texto crea, prueba y comparte'
 )
 NIVELES=() # "clave total" de cada juego con niveles
@@ -251,6 +283,7 @@ con_comandos_reales() {
       return 1
     fi
   done
+  registrar_rango
   printf '%s' "$AMARILLO"; parrafo 0 "$AVISO_REAL"; printf '%s' "$FIN"
   "$@"
 }
@@ -277,11 +310,12 @@ abrir_juego() { # JUEGO [ARGUMENTOS]
     aventura) con_comandos_reales elegir_aventura "$@" ;;
     reto) con_comandos_reales jugar_reto_del_dia ;;
     fallos) con_comandos_reales jugar_fallos ;;
-    quiz) jugar_quiz ;;
+    quiz) registrar_rango; jugar_quiz ;;
     puntos) ver_puntos ;;
     chuleta) ver_chuleta "$@" ;;
     certificado) hacer_certificado "$*" ;;
     comandos) ver_comandos "$@" ;;
+    ajustes) ver_ajustes ;;
     -h | --help) ayuda ;;
     *) ayuda >&2; return 2 ;;
   esac
@@ -292,28 +326,39 @@ SECCIONES_NOMBRES=(Aprender Jugar Progreso Crear)
 
 # La portada: dónde estás, por dónde seguir y las cuatro secciones.
 menu() {
-  local i r juego hechos total ocupadas nuevos
+  local i r juego hechos total ocupadas nuevos escena
+  FOTOGRAMA=0
+  pantalla_completa si
+  intro
   while true; do
+    pantalla_completa si
     clasificar_preguntas
     recomendar
-    limpiar
-    medir_pantalla
-    ocupadas=8
-    echo
-    if ((FILAS >= 32)); then logo; ocupadas=14; fi
-    ver_rango
-    echo
     nuevos=$(anunciar_logros)
-    if [[ -n $nuevos ]]; then
-      printf '%s\n\n' "$nuevos"
-      mapfile -t r <<< "$nuevos"
-      ocupadas=$((ocupadas + ${#r[@]} + 1))
-    fi
+    r=()
+    if [[ -n $nuevos ]]; then mapfile -t r <<< "$nuevos"; fi
     hechos=0 total=0
     for juego in "${NIVELES[@]}"; do
       contar_hechos "${juego% *}" "${juego#* }"
       hechos=$((hechos + HECHOS)) total=$((total + ${juego#* }))
     done
+    limpiar
+    medir_pantalla
+    ocupadas=$((8 + (${#r[@]} ? ${#r[@]} + 1 : 0)))
+    # La escena solo sale si debajo cabe el menú entero (8 filas y la ayuda).
+    escena=0 ESCENA_ALTA=0
+    if ((COLUMNAS >= 74 && FILAS >= ocupadas + 19)); then escena=9 ESCENA_ALTA=1
+    elif ((COLUMNAS >= 74 && FILAS >= ocupadas + 15)); then escena=5; fi
+    if ((escena)); then
+      preparar_escena "$hechos" "$total"
+      pintar_escena
+      ocupadas=$((ocupadas + escena - 1))
+    else
+      echo
+    fi
+    ver_rango
+    echo
+    if ((${#r[@]})); then printf '%s\n\n' "$nuevos"; fi
     nuevo_menu
     ANCHO_OPCION=12
     agregar c "$NEGRITA${VERDE}Continuar$FIN" "${SIGUIENTE[2]}"
@@ -325,12 +370,18 @@ menu() {
     agregar '' ''
     agregar 0 Salir
     ANCHO_OPCION=''
+    M_ANIMAR=''
+    if ((escena)) && animado; then M_ANIMAR=animar_escena; fi
     elegir c "$ocupadas" || return 0
+    M_ANIMAR=''
     PAUSAR=1
     case $ELEGIDA in
       0) return 0 ;;
       '') pausa ;;
+      redibujar) ;;
       c)
+        pantalla_completa no
+        limpiar
         abrir_juego "${SIGUIENTE[0]}" "${SIGUIENTE[1]}"
         # Las listas de niveles ya se cierran con "Volver".
         if ((PAUSAR)); then pausa; fi
@@ -343,6 +394,7 @@ menu() {
 menu_seccion() { # SECCIÓN NOMBRE
   local fila seccion orden nombre detalle ordenes_juego marcada=1 partes
   while true; do
+    pantalla_completa si
     clasificar_preguntas
     limpiar
     titulo "$2"
@@ -361,6 +413,7 @@ menu_seccion() { # SECCIÓN NOMBRE
     if [[ -n $ELEGIDA ]]; then
       marcada=$ELEGIDA
       read -r -a partes <<< "${ordenes_juego[ELEGIDA]}"
+      pantalla_completa no
       limpiar
       abrir_juego "${partes[@]}"
     fi

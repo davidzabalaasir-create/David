@@ -104,7 +104,13 @@ ver_capitulo() {
   local paso marca
   contar_capitulo "$1"
   titulo "Capítulo $1 · ${H_TITULOS[$1]}" "$H_HECHOS/$H_TOTAL"
-  printf '%s\n\n' "${H_TEXTOS[$1]}"
+  if (($(leer_punto "historia.leido.$1"))); then
+    printf '%s\n\n' "${H_TEXTOS[$1]}"
+  else
+    escribir_lento "${H_TEXTOS[$1]}"
+    echo
+    guardar "historia.leido.$1" 1
+  fi
   for paso in ${H_PASOS[$1]}; do
     if paso_hecho "$paso"; then marca="$VERDE $SI "
     elif [[ $paso == "$H_PROXIMO" ]]; then marca="$NEGRITA$AMARILLO $SIGUE "

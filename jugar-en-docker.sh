@@ -60,4 +60,5 @@ if [[ -t 0 && -t 1 ]]; then terminal=(--tty); fi
 exec docker run --rm --init --interactive "${terminal[@]}" --hostname bashgames \
   --network none --cap-drop ALL --security-opt no-new-privileges --pids-limit 500 --memory 1g \
   --env "TERM=${TERM:-xterm}" ${NO_COLOR:+--env "NO_COLOR=$NO_COLOR"} \
+  ${GB_SIN_ANIMACIONES:+--env "GB_SIN_ANIMACIONES=$GB_SIN_ANIMACIONES"} \
   --volume "$VOLUMEN:$DATOS" "$IMAGEN" "$@"

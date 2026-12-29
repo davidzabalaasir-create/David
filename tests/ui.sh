@@ -67,6 +67,63 @@ prueba "teclas: q sale" 0 test "$(probar_menu 'q' 1)" = 0:0
 prueba "teclas: tras un número que no existe, Enter no hace nada" 0 test "$(probar_menu $'7\n1\n' 12)" = 0:1
 prueba "teclas: sin nada marcado, Enter no hace nada" 0 test "$(probar_menu $'\n\n0\n')" = 0:0
 
+prueba "teclas: sin pulsar nada, la escena se anima" 0 test "$(
+  veces=0; animar() { veces=$((veces + 1)); ((veces < 2)); }
+  nuevo_menu; agregar 1 Uno; M_ANIMAR=animar
+  elegir 1 < <(sleep 3) > /dev/null
+  echo "$veces:$ELEGIDA")" = 2:redibujar
+
+# La escena de la portada: siempre del mismo alto y sin pasarse de ancho.
+for adornos in si no; do
+  usar_adornos "$adornos"
+  for faro in 0 600; do
+    guardar aventura2 "$faro"
+    for hechos in 0 1 98; do
+      preparar_escena "$hechos" 98
+      for FOTOGRAMA in 0 1 2 3; do
+        for caso in 0:5 1:9; do
+          ESCENA_ALTA=${caso%:*}
+          salida=$(pintar_escena; echo .)
+          prueba "escena ($adornos, faro $faro, $hechos, $caso): alto" 0 test "$(wc -l <<< "${salida%.}")" -eq $((${caso#*:} + 1))
+          prueba "escena ($adornos, faro $faro, $hechos, $caso): ancho" 0 test \
+            "$(sed $'s/\e\\[K//g' <<< "$salida" | anchos | awk '{print ($NF <= 72)}')" = 1
+          # El cuerpo de la torre empieza una columna después que su base.
+          cuerpo=$(grep -F -m 1 '|#|' <<< "$salida"); cuerpo=${cuerpo%%'|#|'*}
+          pie=$(grep -F '/___\' <<< "$salida" | tail -n 1); pie=${pie%'/___\'*}
+          prueba "escena ($adornos, faro $faro, $hechos, $caso): la torre está recta" 0 test ${#cuerpo} -eq $((${#pie} + 1))
+        done
+      done
+    done
+  done
+done
+usar_adornos si
+con_color
+luces() { preparar_escena "$1" 98; grep -oF "$AMARILLO$VENTANA" <<< "$E_VENTANAS" | wc -l; }
+prueba "escena: las luces siguen el progreso" 0 test "$(luces 0) $(luces 1) $(luces 49) $(luces 98)" = '0 1 8 17'
+sin_color
+
+# Temas: sin terminal o con NO_COLOR, ninguno añade colores.
+FIN=''
+for t in 0 1 2 3; do prueba "tema $t: sin color no pinta" 0 test -z "$(aplicar_tema "$t"; echo "$VERDE$GRIS$FIN")"; done
+
+prueba "destello: no pisa REPLY" 0 test "$(animado() { return 0; }; sleep() { :; }; REPLY=7; destello > /dev/null; echo "$REPLY")" = 7
+
+# El marcador del prompt.
+marcador_de() { # JUEGO MISIÓN PISTAS CÓDIGO [LÍMITE]
+  GB_JUEGO=$1 GB_MISION=$2 GB_LIMITE=${5:-} GB_EXAMEN=${5:-}
+  crear_partida
+  if (($3)); then echo "$3" > "$GB_ESTADO/pistas"; fi
+  preparar_marcador
+  sed -n '/^# El marcador/,/^PROMPT_COMMAND/p' "$GB_RAIZ/lib/shell.rc" > "$GB_TMP/marcador"
+  GB_LIMITE=$GB_LIMITE GB_EXAMEN=$GB_EXAMEN bash -c "source '$GB_TMP/marcador'; (exit $4); _marcador; echo \"\$PS1\""
+}
+export GB_JUEGO GB_MISION
+prueba "marcador: juego y puntos" 0 grep -q "Misión 3.*$ESTRELLA$ESTRELLA$ESTRELLA.* 100.*0:00" <(marcador_de misiones 3 0 0)
+prueba "marcador: las pistas restan" 0 grep -q "$ESTRELLA$SIN_ESTRELLA$SIN_ESTRELLA.* 60" <(marcador_de taller 2 2 0)
+prueba "marcador: avisa si la orden falla" 0 grep -q "$NO código 2" <(marcador_de misiones 3 0 2)
+prueba "marcador: en el examen, el tiempo que queda" 0 grep -q 'quedan 0:[0-5]' <(marcador_de misiones 3 0 0 $(($(date +%s) + 50)))
+prueba "marcador: en el examen, sin puntos" 1 grep -q "$ESTRELLA" <(marcador_de misiones 3 0 0 $(($(date +%s) + 50)))
+
 # Todos los juegos del menú existen de verdad.
 while IFS='|' read -r _ orden _; do
   prueba "menú: existe ${orden%% *}" 0 grep -qE "^    .*\b${orden%% *}\b.*\) " <(sed -n '/^abrir_juego()/,/^}/p' "$GB_RAIZ/bashgames.sh")

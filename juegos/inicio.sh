@@ -170,6 +170,7 @@ jugar_paso() {
   ((p > 0)) || { aviso "Paso sin completar."; return 1; }
   ANTERIOR=$(leer_punto "inicio.$1")
   guardar_max "inicio.$1" "$p"
+  anotar_tiempo "inicio.$1"
   anotar_racha
   pantalla_nivel "¡Paso $1 completado!" "$p" "$ANTERIOR" "${I_NOMBRES[$1]}" "${I_SOLUCIONES[$1]}" "${I_LECCIONES[$1]}"
   cerrar_partida
